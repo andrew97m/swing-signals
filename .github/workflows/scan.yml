@@ -1,0 +1,33 @@
+name: Swing signal scan
+
+on:
+  schedule:
+    # every hour at :03, Monday-Friday, 05:00-23:00 Lusaka time (03-21 UTC)
+    - cron: "3 3-21 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test = send a test message with the current list"
+        default: "test"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Scan and send alerts
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
