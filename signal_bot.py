@@ -377,6 +377,13 @@ if __name__ == "__main__":
     try: collect()
     except Exception as ex: print("collect failed", ex)
     if "--collect" in sys.argv: sys.exit()
+    # if two timers both start the bot (GitHub schedule + cron-job.org), only the first run in a slot does the work
+    w = load_watch(); now_ts = time.time()
+    slot = "last_quick" if "--quick" in sys.argv else "last_full"
+    gap = 8 * 60 if slot == "last_quick" else 40 * 60
+    if "--test" not in sys.argv and now_ts - w.get(slot, 0) < gap:
+        print(f"skipped: another {slot[5:]} run {int((now_ts - w[slot]) / 60)} min ago"); sys.exit()
+    w[slot] = now_ts; CALLS[0] = 0; save_watch(w)
     if "--quick" in sys.argv:
         quick(); sys.exit()
     hour = datetime.now(timezone.utc).hour

@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "test = send a test message with the current list"
+        description: "test = test message | full = hourly scan | quick = 15-min entry check | collect = save Take/Skip taps"
         default: "test"
 
 permissions:
@@ -39,8 +39,15 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TWELVEDATA_KEY: ${{ secrets.TWELVEDATA_KEY }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.mode }}" = "test" ]; then
+          MODE="${{ inputs.mode }}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "$MODE" = "test" ]; then
             python signal_bot.py --test
+          elif [ "$MODE" = "quick" ]; then
+            python signal_bot.py --quick
+          elif [ "$MODE" = "collect" ]; then
+            python signal_bot.py --collect
+          elif [ "$MODE" = "full" ]; then
+            python signal_bot.py
           elif [ "${{ github.event.schedule }}" = "7 */4 * * 0,6" ]; then
             python signal_bot.py --collect
           elif [ "${{ github.event.schedule }}" = "18,33,48 3-21 * * 1-5" ]; then
