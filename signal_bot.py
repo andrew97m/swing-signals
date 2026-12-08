@@ -22,6 +22,8 @@ WATCHLIST = FOREX + OTHER
 STATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "state.json")
 LUSAKA = pd.Timedelta(hours=2)
 DRY = os.environ.get("DRY_RUN") == "1"
+MIN_R = 1.5        # skip entries with less room than this to the target
+MAX_AGE_H = 999    # no age limit for now (Andrew: allow late entries, tighten later)
 
 
 # ----------------------------------------------------------------------------- data
@@ -131,7 +133,9 @@ def build(sym, r, dd):
         sl = t["sl"] - buf * d; entry = t["entry"]
         risk = (entry - sl) * d; R = (tp - entry) * d / risk if risk > 0 else float("nan")
         lines[0] = "✅ " + lines[0] + " — ENTRY SIGNAL"
-        lines += [f"{r['etf']} structure shift confirmed at {(t['time'] + LUSAKA):%H:%M} Lusaka",
+        age = (pd.Timestamp.now(tz="UTC").tz_convert(None) - t["time"]).total_seconds() / 3600
+        late = f" ({age:.1f}h ago — check price hasn't run)" if age > 1.5 else ""
+        lines += [f"{r['etf']} structure shift confirmed at {(t['time'] + LUSAKA):%H:%M} Lusaka{late}",
                   f"Entry ~{fmt(sym, entry)} · SL {fmt(sym, sl)} ({risk / pip(sym):.0f} pips/pts)",
                   f"TP {fmt(sym, tp)} (just before the last {'high' if d == 1 else 'low'}) · {R:.1f}R",
                   "Stop to −0.5R at +1R. Risk 2%."]
@@ -166,6 +170,15 @@ def run(test=False, summary=False):
     sent = 0
     for sym, r in found:
         if r["state"] == "waiting": continue
+        if r.get("trigger"):
+            # only a real entry if it is fresh and there is room to the target
+            t = r["trigger"]; d = r["dir"]
+            sl = t["sl"] - 0.15 * r["atr"] * d; tp = r["ext"] - 0.1 * r["atr"] * d
+            risk = (t["entry"] - sl) * d; R = (tp - t["entry"]) * d / risk if risk > 0 else 0
+            age_h = (pd.Timestamp.now(tz="UTC").tz_convert(None) - t["time"]).total_seconds() / 3600
+            if R < MIN_R or age_h > MAX_AGE_H:
+                print(f"skip entry {sym} {r['tf']}: R={R:.1f} age={age_h:.1f}h")
+                r["trigger"] = None
         level = "entry" if r.get("trigger") else r["state"]
         key = f"{sym}|{r['tf']}|{r['dir']}|{r['pulls'][-1]}"     # one setup = one pullback
         rank = {"near EMA": 1, "at EMA": 2, "entry": 3}[level]
