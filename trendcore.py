@@ -19,6 +19,8 @@ P = dict(zz_atr=2.0,          # a swing needs a move of this many ATR to count
          close_below=0.25,    # candle must close no further than this past the EMA
          sep_atr=2.0,         # between two counted touches price must move this far from the EMA ...
          sep_bars=6,          # ... and the touches must be at least this many bars apart
+         pull_close=0.1,      # counted touches: candle may close at most this far past the EMA (Round 3)
+         cur_wick=0.5,        # current pullback: wicks may poke at most this far past the EMA (Round 3)
          need=2,              # pullbacks in a row that must have respected the EMA
          near_atr=0.6)        # "heading to EMA" alert distance
 
@@ -71,7 +73,11 @@ def analyse_tf(df, p=P):
     hi, lo, c = df.high.to_numpy(), df.low.to_numpy(), df.close.to_numpy()
     piv, leg = zigzag(hi, lo, a, p["zz_atr"])
     if len(piv) < 5: return None
-    n = len(df) - 1
+    return analyse_core(e, a, hi, lo, c, piv[-12:], leg, len(df) - 1, df.index, p)
+
+
+def analyse_core(e, a, hi, lo, c, piv, leg, n, index, p=P):
+    """The trend test at bar n, given the swing pivots confirmed by then (shared by the bot and the backtest)."""
     H = [x for x in piv if x[2] == 1]; L = [x for x in piv if x[2] == -1]
     if len(H) < 2 or len(L) < 2: return None
     # running leg counts as the newest extreme if it already went beyond the last one
@@ -89,13 +95,15 @@ def analyse_tf(df, p=P):
     pulls = done[-need:]
     for j, _, _ in pulls:
         if not touched(j, d, lo, hi, c, e, a, p): return None
+        cl = ((e[j] - c[j]) if d == 1 else (c[j] - e[j])) / a[j]
+        if cl > p.get("pull_close", 9): return None
     # two touches close together count as one: there must be a real swing away from the EMA between them
     for (j0, _, _), (j1, _, _) in zip(pulls, pulls[1:]):
         if j1 - j0 < p["sep_bars"]: return None
         away = ((hi[j0:j1] - e[j0:j1]) if d == 1 else (e[j0:j1] - lo[j0:j1])) / a[j0:j1]
         if away.max() < p["sep_atr"]: return None
     ext_i, ext = ext_list[-1][0], ext_list[-1][1]
-    since = lo[ext_i:] if d == 1 else hi[ext_i:]
+    since = lo[ext_i:n + 1] if d == 1 else hi[ext_i:n + 1]
     leg_ext = since.min() if d == 1 else since.max()
     # broken: current pullback went through the last pullback extreme, or closed well past the EMA
     if d == 1 and (leg_ext < pulls[-1][1] or c[n] < e[n] - 0.6 * a[n]): return None
@@ -104,12 +112,15 @@ def analyse_tf(df, p=P):
     touch_k = None
     for j in range(max(ext_i + 1, n - 4), n + 1):
         if touched(j, d, lo, hi, c, e, a, p): touch_k = j
+    # Round 3: a pullback that breaks well through the EMA is not a clean touch
+    beyond = ((e[ext_i + 1:n + 1] - lo[ext_i + 1:n + 1]) if d == 1 else (hi[ext_i + 1:n + 1] - e[ext_i + 1:n + 1])) / a[ext_i + 1:n + 1]
+    if len(beyond) and beyond.max() > p.get("cur_wick", 9): return None
     if touch_k is not None: state = "at EMA"
     elif gap <= p["near_atr"]: state = "near EMA"
     else: state = "waiting"
     return dict(dir=d, state=state, gap=round(float(gap), 2), ema=float(e[n]), atr=float(a[n]), ext=float(ext),
-                prev_pull=float(pulls[-1][1]), pulls=[df.index[j] for j, _, _ in pulls],
-                touch_time=df.index[touch_k] if touch_k is not None else None, last=df.index[n])
+                prev_pull=float(pulls[-1][1]), pulls=[index[j] for j, _, _ in pulls],
+                touch_time=index[touch_k] if touch_k is not None else None, last=index[n])
 
 
 def ltf_shift(E, since, d):
