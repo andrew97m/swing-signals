@@ -2,8 +2,8 @@ name: Swing signal scan
 
 on:
   schedule:
-    # full scan every hour at :03, Monday-Friday, 05:00-23:00 Lusaka time (03-21 UTC)
-    - cron: "3 3-21 * * 1-5"
+    # full scan every hour at :04, Monday-Friday, 05:00-23:00 Lusaka time (03-21 UTC)
+    - cron: "4 3-21 * * 1-5"
     # quick M15 check of markets already at the EMA, at :18, :33 and :48
     - cron: "18,33,48 3-21 * * 1-5"
     # weekends: just save your Take/Skip taps (Telegram keeps them for 24 hours)
