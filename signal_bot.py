@@ -257,6 +257,13 @@ def run(test=False, summary=False):
     if summary or test:
         rows = [f"{'🟢' if r['dir'] == 1 else '🔴'} {s} {r['tf']} — {r['state']} ({r['gap']:.1f} ATR)" for s, r in found]
         head = "🤖 Bot test — working ✅" if test else f"☀️ Clear trends this morning ({len(found)})"
+        if test:
+            # show one chart so you can see the images work
+            live = [(s, r) for s, r in found if r["state"] != "waiting"] or found
+            if live:
+                s, r = sorted(live, key=lambda x: abs(x[1]["gap"]))[0]
+                try: alert(s, r)
+                except Exception as ex: send(f"Chart test failed: {ex}")
         send(head + "\n" + ("\n".join(rows) if rows else "No clear trends right now.")
              + (f"\n\n⚠️ Data errors: {len(errors)}\n" + "\n".join(errors[:5]) if errors else ""))
     # markets at the EMA with an M15 trigger get re-checked every 15 minutes
