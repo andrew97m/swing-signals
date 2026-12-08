@@ -8,7 +8,7 @@ Secrets (GitHub > Settings > Secrets and variables > Actions):
   TWELVEDATA_KEY    free key from twelvedata.com
 """
 import hashlib, json, os, sys, time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import numpy as np
 import pandas as pd
 import requests
@@ -374,6 +374,17 @@ def quick():
 
 
 if __name__ == "__main__":
+    if "--auto" in sys.argv:
+        # one outside timer every 15 minutes: decide here what this run should do (Lusaka time)
+        lt = datetime.now(timezone.utc) + timedelta(hours=2)
+        if lt.weekday() >= 5:
+            sys.argv.append("--collect")
+        elif not (5 <= lt.hour <= 23):
+            print("outside trading hours"); sys.exit()
+        elif lt.minute < 15:
+            pass                                  # full hourly scan
+        else:
+            sys.argv.append("--quick")
     try: collect()
     except Exception as ex: print("collect failed", ex)
     if "--collect" in sys.argv: sys.exit()
