@@ -7,7 +7,7 @@ Secrets (GitHub > Settings > Secrets and variables > Actions):
   TELEGRAM_CHAT_ID  your chat id (the setup guide shows how to find it)
   TWELVEDATA_KEY    free key from twelvedata.com
 """
-import json, os, sys, time
+import hashlib, json, os, sys, time
 from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
@@ -108,16 +108,76 @@ def send(text):
     if not r.ok: print("Telegram error:", r.text)
 
 
-def send_photo(png, caption):
+def buttons(aid, chosen=None):
+    t = "✅ Take" + (" ✓" if chosen == "take" else "")
+    s = "❌ Skip" + (" ✓" if chosen == "skip" else "")
+    return json.dumps({"inline_keyboard": [[{"text": t, "callback_data": f"T:{aid}"},
+                                            {"text": s, "callback_data": f"S:{aid}"}]]})
+
+
+def tg(method, **data):
+    r = requests.post(f"https://api.telegram.org/bot{os.environ['TELEGRAM_TOKEN']}/{method}", timeout=60, **data)
+    j = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+    if not j.get("ok"): print("Telegram error:", method, r.text[:300])
+    return j.get("result")
+
+
+def send_photo(png, caption, aid=None):
     if DRY:
         fn = f"/tmp/alert_{int(time.time()*1000)}.png"
         with open(fn, "wb") as f: f.write(png)
-        print("---- TELEGRAM PHOTO", fn, "----\n" + caption); return
-    r = requests.post(f"https://api.telegram.org/bot{os.environ['TELEGRAM_TOKEN']}/sendPhoto", timeout=60,
-                      data=dict(chat_id=os.environ["TELEGRAM_CHAT_ID"], caption=caption[:1024], parse_mode="HTML"),
-                      files=dict(photo=("chart.png", png, "image/png")))
-    if not r.ok:
-        print("Telegram photo error:", r.text); send(caption)
+        print("---- TELEGRAM PHOTO", fn, "----\n" + caption); return None
+    data = dict(chat_id=os.environ["TELEGRAM_CHAT_ID"], caption=caption[:1024], parse_mode="HTML")
+    if aid: data["reply_markup"] = buttons(aid)
+    res = tg("sendPhoto", data=data, files=dict(photo=("chart.png", png, "image/png")))
+    if res is None:
+        send(caption); return None
+    return res.get("message_id")
+
+
+# ----------------------------------------------------------------------------- your Take / Skip answers
+LABELS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "labels.json")
+
+
+def load_labels():
+    try:
+        with open(LABELS_FILE) as f: return json.load(f)
+    except Exception: return {"offset": 0, "alerts": {}, "notes": []}
+
+
+def save_labels(L):
+    with open(LABELS_FILE, "w") as f: json.dump(L, f, indent=1, sort_keys=True, default=str)
+
+
+def collect():
+    """Read button taps and replies sent since the last run and store them in labels.json."""
+    if DRY or not os.environ.get("TELEGRAM_TOKEN"): return
+    L = load_labels(); by_msg = {str(v.get("msg")): k for k, v in L["alerts"].items() if v.get("msg")}
+    ups = tg("getUpdates", data=dict(offset=L["offset"], timeout=0,
+                                     allowed_updates=json.dumps(["callback_query", "message"]))) or []
+    for u in ups:
+        L["offset"] = u["update_id"] + 1
+        cq = u.get("callback_query")
+        if cq and ":" in cq.get("data", ""):
+            kind, aid = cq["data"].split(":", 1)
+            choice = "take" if kind == "T" else "skip"
+            if aid in L["alerts"]:
+                L["alerts"][aid].update(take=choice, answered=datetime.now(timezone.utc).isoformat())
+            tg("answerCallbackQuery", data=dict(callback_query_id=cq["id"], text=f"Saved: {choice}"))
+            m = cq.get("message") or {}
+            if m: tg("editMessageReplyMarkup", data=dict(chat_id=m["chat"]["id"], message_id=m["message_id"],
+                                                          reply_markup=buttons(aid, choice)))
+            continue
+        msg = u.get("message")
+        if msg and msg.get("text") and not msg["text"].startswith("/"):
+            rep = str((msg.get("reply_to_message") or {}).get("message_id"))
+            if rep in by_msg:
+                a = L["alerts"][by_msg[rep]]
+                a["note"] = (a.get("note", "") + " | " if a.get("note") else "") + msg["text"]
+            else:
+                L["notes"].append(dict(text=msg["text"], at=datetime.fromtimestamp(msg["date"], timezone.utc).isoformat()))
+    save_labels(L)
+    print(f"collected {len(ups)} Telegram updates")
 
 
 def alert(sym, r):
@@ -131,7 +191,15 @@ def alert(sym, r):
             levels.update(entry=t["entry"], sl=t["sl"] - 0.15 * r["atr"] * d)
         E = r["_h1"] if r["etf"] == "H1" else (r.get("_m15") if r.get("_m15") is not None
                                                 else closed_only(get_m15(sym), pd.Timedelta("15min")))
-        send_photo(chart.make(sym, r, r["_h1"], E, levels), text)
+        level = "entry" if r.get("trigger") else r["state"]
+        aid = hashlib.md5(f"{sym}|{r['tf']}|{r['dir']}|{r['pulls'][-1]}|{level}".encode()).hexdigest()[:10]
+        mid = send_photo(chart.make(sym, r, r["_h1"], E, levels), text, aid)
+        L = load_labels()
+        L["alerts"][aid] = dict(sym=sym, tf=r["tf"], dir=r["dir"], level=level, msg=mid,
+                                sent=datetime.now(timezone.utc).isoformat(), ema=r["ema"], atr=r["atr"],
+                                tp=tp, daily=r.get("daily"), pulls=[str(p) for p in r["pulls"]],
+                                entry=levels.get("entry"), sl=levels.get("sl"))
+        save_labels(L)
     except Exception as ex:
         print("chart failed", sym, ex); send(text)
 
@@ -306,6 +374,9 @@ def quick():
 
 
 if __name__ == "__main__":
+    try: collect()
+    except Exception as ex: print("collect failed", ex)
+    if "--collect" in sys.argv: sys.exit()
     if "--quick" in sys.argv:
         quick(); sys.exit()
     hour = datetime.now(timezone.utc).hour
