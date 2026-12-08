@@ -17,6 +17,8 @@ P = dict(zz_atr=2.0,          # a swing needs a move of this many ATR to count
          touch_above=0.03,    # wick must actually reach the EMA (0.03 ATR ≈ 1 pip allowance for feed differences)
          touch_below=1.0,     # ... and may poke through it by at most this many ATR
          close_below=0.25,    # candle must close no further than this past the EMA
+         sep_atr=2.0,         # between two counted touches price must move this far from the EMA ...
+         sep_bars=6,          # ... and the touches must be at least this many bars apart
          need=2,              # pullbacks in a row that must have respected the EMA
          near_atr=0.6)        # "heading to EMA" alert distance
 
@@ -87,6 +89,11 @@ def analyse_tf(df, p=P):
     pulls = done[-need:]
     for j, _, _ in pulls:
         if not touched(j, d, lo, hi, c, e, a, p): return None
+    # two touches close together count as one: there must be a real swing away from the EMA between them
+    for (j0, _, _), (j1, _, _) in zip(pulls, pulls[1:]):
+        if j1 - j0 < p["sep_bars"]: return None
+        away = ((hi[j0:j1] - e[j0:j1]) if d == 1 else (e[j0:j1] - lo[j0:j1])) / a[j0:j1]
+        if away.max() < p["sep_atr"]: return None
     ext_i, ext = ext_list[-1][0], ext_list[-1][1]
     since = lo[ext_i:] if d == 1 else hi[ext_i:]
     leg_ext = since.min() if d == 1 else since.max()

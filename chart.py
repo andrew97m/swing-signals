@@ -5,14 +5,14 @@ import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import Rectangle
+from matplotlib.patches import Rectangle, Ellipse
 import trendcore as T
 
 BG = "#e3e8f0"; UP = "#8a8f97"; DN = "#111418"; EMA_C = "#2f6fdf"
 LUSAKA = pd.Timedelta(hours=2)
 
 
-def _panel(ax, df, title, lv, n):
+def _panel(ax, df, title, lv, n, marks=None, d=1):
     e = T.ema(df.close).iloc[-n:]; df = df.iloc[-n:]
     x = np.arange(len(df)); o, h, l, c = (df[k].to_numpy() for k in ("open", "high", "low", "close"))
     for i in x:
@@ -37,6 +37,14 @@ def _panel(ax, df, title, lv, n):
         ax.hlines(lv["tp"], 0, x1, color="#1e7a46", lw=0.8, ls="--", zorder=5)
         ax.text(x1 + 0.4, lv["tp"], "TP", fontsize=8, va="center", color="#1e7a46", fontweight="bold")
         lo, hi = min(lo, lv["tp"]), max(hi, lv["tp"])
+    if marks:
+        rng = hi - lo
+        for k, m in enumerate(marks):
+            if m not in df.index: continue
+            i = df.index.get_loc(m); y = h[i] if d == -1 else l[i]
+            ax.add_patch(Ellipse((i, y), max(3, n * 0.045), rng * 0.07, fill=False, ec="#d62728", lw=2.2, zorder=6))
+            ax.text(i, y + (rng * 0.07 if d == -1 else -rng * 0.07), f"{k + 1}", ha="center",
+                    va="bottom" if d == -1 else "top", fontsize=8.5, color="#d62728", fontweight="bold", zorder=6)
     ax.set_xlim(-1, x1 + 2); pad = (hi - lo) * 0.06; ax.set_ylim(lo - pad, hi + pad)
     ax.set_facecolor(BG); ax.grid(alpha=0.25, lw=0.5); ax.yaxis.tick_right(); ax.tick_params(labelsize=8, colors="#333")
     idx = df.index + LUSAKA; t = np.linspace(0, len(df) - 1, 5).astype(int)
@@ -48,7 +56,11 @@ def _panel(ax, df, title, lv, n):
 def make(sym, r, h1, etf_df, levels):
     big = T.resample(h1, T.TFS[r["tf"]])
     fig, (a1, a2) = plt.subplots(2, 1, figsize=(9, 8.4), gridspec_kw={"height_ratios": [1.4, 1]})
-    _panel(a1, big, f"{sym} · {r['tf']} (trend) — yellow = EMA zone", levels, 100)
+    marks = [pd.Timestamp(p) for p in r.get("pulls", [])]
+    n = 100
+    if marks and marks[0] in big.index:   # widen the window so both counted touches are visible
+        n = min(300, max(100, len(big) - big.index.get_loc(marks[0]) + 8))
+    _panel(a1, big, f"{sym} · {r['tf']} (trend) — red circles 1, 2 = the EMA touches counted", levels, n, marks, r["dir"])
     lv2 = {k: v for k, v in levels.items() if k != "zone"}
     _panel(a2, etf_df, f"{sym} · {r['etf']} (entry)", lv2, 80)
     plt.tight_layout(h_pad=1.0)
