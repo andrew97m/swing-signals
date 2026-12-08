@@ -1,0 +1,146 @@
+"""
+Andrew's swing setup, coded.
+
+Clear trend on a timeframe =
+  * the last 2 completed pullbacks each touched the EMA 50 and rejected
+    (wick reached the EMA zone, no deep cross, closed back on the trend side), and
+  * structure intact: higher highs + higher lows (longs) / lower highs + lower lows (shorts).
+The trend timeframe is whichever of 1H..12H shows this (lowest 1H).
+A setup = the current pullback is heading to / at the EMA on that timeframe.
+Trigger = structure shift on the entry timeframe (H1 for 3H+, M15 for 1H/2H).
+"""
+import numpy as np
+import pandas as pd
+
+TFS = {"1H": "1h", "2H": "2h", "3H": "3h", "4H": "4h", "6H": "6h", "8H": "8h", "12H": "12h"}
+P = dict(zz_atr=2.0,          # a swing needs a move of this many ATR to count
+         touch_above=0.6,     # wick must get within this many ATR of the EMA ...
+         touch_below=1.0,     # ... and may poke through it by at most this many ATR
+         close_below=0.25,    # candle must close no further than this past the EMA
+         need=2,              # pullbacks in a row that must have respected the EMA
+         near_atr=0.6)        # "heading to EMA" alert distance
+
+
+def ema(s, n=50):
+    return s.ewm(span=n, adjust=False).mean()
+
+
+def atr(df, n=14):
+    pc = df.close.shift()
+    tr = pd.concat([df.high - df.low, (df.high - pc).abs(), (df.low - pc).abs()], axis=1).max(axis=1)
+    return tr.ewm(alpha=1 / n, adjust=False).mean()
+
+
+def resample(h1, rule):
+    if rule == "1h": return h1
+    return h1.resample(rule).agg({"open": "first", "high": "max", "low": "min", "close": "last"}).dropna()
+
+
+def zigzag(hi, lo, a, k):
+    """Pivots [(index, price, +1 high / -1 low)], confirmed once price reverses k*ATR. Also returns the running leg."""
+    piv = []; d = 0; ei = 0; ev = None
+    for i in range(len(hi)):
+        if np.isnan(a[i]): continue
+        if d == 0:
+            ev = hi[i]; ei = i; d = 1; lo_i, lo_v = i, lo[i]; continue
+        if d == 1:                      # looking for a high
+            if hi[i] >= ev: ev, ei = hi[i], i
+            elif ev - lo[i] >= k * a[i]:
+                piv.append((ei, ev, 1)); d = -1; ev, ei = lo[i], i
+        else:
+            if lo[i] <= ev: ev, ei = lo[i], i
+            elif hi[i] - ev >= k * a[i]:
+                piv.append((ei, ev, -1)); d = 1; ev, ei = hi[i], i
+    return piv, (ei, ev, d)
+
+
+def touched(j, d, lo, hi, c, e, a, p=P):
+    if d == 1:
+        g = (lo[j] - e[j]) / a[j]; cl = (c[j] - e[j]) / a[j]
+    else:
+        g = (e[j] - hi[j]) / a[j]; cl = (e[j] - c[j]) / a[j]
+    return -p["touch_below"] <= g <= p["touch_above"] and cl >= -p["close_below"]
+
+
+def analyse_tf(df, p=P):
+    """State of one timeframe at its last bar, or None if no clear trend."""
+    if len(df) < 120: return None
+    e = ema(df.close).to_numpy(); a = atr(df).to_numpy()
+    hi, lo, c = df.high.to_numpy(), df.low.to_numpy(), df.close.to_numpy()
+    piv, leg = zigzag(hi, lo, a, p["zz_atr"])
+    if len(piv) < 5: return None
+    n = len(df) - 1
+    H = [x for x in piv if x[2] == 1]; L = [x for x in piv if x[2] == -1]
+    if len(H) < 2 or len(L) < 2: return None
+    # running leg counts as the newest extreme if it already went beyond the last one
+    if leg[2] == 1 and leg[1] > H[-1][1]: H = H + [(leg[0], leg[1], 1)]
+    if leg[2] == -1 and leg[1] < L[-1][1]: L = L + [(leg[0], leg[1], -1)]
+    if H[-1][1] > H[-2][1] and L[-1][1] > L[-2][1]: d = 1
+    elif H[-1][1] < H[-2][1] and L[-1][1] < L[-2][1]: d = -1
+    else: return None
+    ext_list, pull_list = (H, L) if d == 1 else (L, H)
+    # completed pullbacks = pullback pivots that come before the latest extreme
+    last_ext_i = ext_list[-1][0]
+    done = [x for x in pull_list if x[0] < last_ext_i]
+    need = int(p["need"])
+    if len(done) < need: return None
+    pulls = done[-need:]
+    for j, _, _ in pulls:
+        if not touched(j, d, lo, hi, c, e, a, p): return None
+    ext_i, ext = ext_list[-1][0], ext_list[-1][1]
+    since = lo[ext_i:] if d == 1 else hi[ext_i:]
+    leg_ext = since.min() if d == 1 else since.max()
+    # broken: current pullback went through the last pullback extreme, or closed well past the EMA
+    if d == 1 and (leg_ext < pulls[-1][1] or c[n] < e[n] - 0.6 * a[n]): return None
+    if d == -1 and (leg_ext > pulls[-1][1] or c[n] > e[n] + 0.6 * a[n]): return None
+    gap = ((lo[n] - e[n]) if d == 1 else (e[n] - hi[n])) / a[n]
+    touch_k = None
+    for j in range(max(ext_i + 1, n - 4), n + 1):
+        if touched(j, d, lo, hi, c, e, a, p): touch_k = j
+    if touch_k is not None: state = "at EMA"
+    elif gap <= p["near_atr"]: state = "near EMA"
+    else: state = "waiting"
+    return dict(dir=d, state=state, gap=round(float(gap), 2), ema=float(e[n]), atr=float(a[n]), ext=float(ext),
+                prev_pull=float(pulls[-1][1]), pulls=[df.index[j] for j, _, _ in pulls],
+                touch_time=df.index[touch_k] if touch_k is not None else None, last=df.index[n])
+
+
+def ltf_shift(E, since, d):
+    """Entry-TF structure shift since the touch: a higher low then a close above the pullback's last swing (long)."""
+    seg = E[E.index >= since]
+    if len(seg) < 4: return None
+    h, l, c = seg.high.to_numpy(), seg.low.to_numpy(), seg.close.to_numpy()
+    if d == -1: h, l, c = -l, -h, -c
+    k = int(l.argmin())
+    if len(l) - k < 3: return None
+    m = k + 1 + int(l[k + 1:].argmin())
+    pre = E[E.index < since].tail(12)
+    ph = (-pre.low if d == -1 else pre.high).to_numpy()
+    lvl = max(np.r_[ph, h[:k + 1]][-8:].max(), h[k:m + 1].max())
+    for q in range(m + 1, len(c)):
+        if c[q] > lvl and l[m] > l[k]:
+            stop = l[k]
+            step = seg.index[1] - seg.index[0]
+            return dict(time=seg.index[q] + step, entry=float(c[q] * (1 if d == 1 else -1)), sl=float(stop * (1 if d == 1 else -1)))
+    return None
+
+
+def scan_symbol(h1, m15=None, p=P):
+    out = []
+    for tf, rule in TFS.items():
+        df = resample(h1, rule)
+        r = analyse_tf(df, p)
+        if r is None: continue
+        r["tf"] = tf; out.append(r)
+    if not out: return None
+    # pick the timeframe whose pullback is closest to the EMA; on a tie, the lower timeframe
+    order = {"at EMA": 0, "near EMA": 1, "waiting": 2}
+    out.sort(key=lambda r: (order[r["state"]], list(TFS).index(r["tf"])))
+    best = out[0]
+    best["etf"] = "H1" if best["tf"] in ("3H", "4H", "6H", "8H", "12H") else "M15"
+    best["trigger"] = None
+    if best["state"] == "at EMA":
+        E = h1 if best["etf"] == "H1" else m15
+        if E is not None: best["trigger"] = ltf_shift(E, best["touch_time"], best["dir"])
+    best["others"] = [r["tf"] for r in out[1:]]
+    return best
