@@ -381,9 +381,10 @@ if __name__ == "__main__":
     w = load_watch(); now_ts = time.time()
     slot = "last_quick" if "--quick" in sys.argv else "last_full"
     gap = 8 * 60 if slot == "last_quick" else 40 * 60
-    if "--test" not in sys.argv and now_ts - w.get(slot, 0) < gap:
+    if "--test" in sys.argv or "--collect" in sys.argv: slot = None
+    if slot and now_ts - w.get(slot, 0) < gap:
         print(f"skipped: another {slot[5:]} run {int((now_ts - w[slot]) / 60)} min ago"); sys.exit()
-    w[slot] = now_ts; CALLS[0] = 0; save_watch(w)
+    if slot: w[slot] = now_ts; CALLS[0] = 0; save_watch(w)
     if "--quick" in sys.argv:
         quick(); sys.exit()
     hour = datetime.now(timezone.utc).hour
