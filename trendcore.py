@@ -20,7 +20,7 @@ P = dict(zz_atr=2.0,          # a swing needs a move of this many ATR to count
          sep_atr=2.0,         # between two counted touches price must move this far from the EMA ...
          sep_bars=6,          # ... and the touches must be at least this many bars apart
          pull_close=0.1,      # counted touches: candle may close at most this far past the EMA (Round 3)
-         cur_wick=0.5,        # current pullback: wicks may poke at most this far past the EMA (Round 3)
+         cur_wick=1.0,        # current pullback: wicks may poke at most this far past the EMA (Round 3, tested 0.5-1.5)
          need=2,              # pullbacks in a row that must have respected the EMA
          near_atr=0.6)        # "heading to EMA" alert distance
 
