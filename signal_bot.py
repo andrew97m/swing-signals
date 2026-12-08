@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 import requests
 import trendcore as T
+import chart
 
 FOREX = ["AUDCAD", "AUDCHF", "AUDJPY", "AUDNZD", "AUDUSD", "CADCHF", "CADJPY", "CHFJPY", "EURAUD", "EURCAD",
          "EURCHF", "EURGBP", "EURJPY", "EURNZD", "EURUSD", "GBPAUD", "GBPCAD", "GBPCHF", "GBPJPY", "GBPNZD",
@@ -106,6 +107,34 @@ def send(text):
     if not r.ok: print("Telegram error:", r.text)
 
 
+def send_photo(png, caption):
+    if DRY:
+        fn = f"/tmp/alert_{int(time.time()*1000)}.png"
+        with open(fn, "wb") as f: f.write(png)
+        print("---- TELEGRAM PHOTO", fn, "----\n" + caption); return
+    r = requests.post(f"https://api.telegram.org/bot{os.environ['TELEGRAM_TOKEN']}/sendPhoto", timeout=60,
+                      data=dict(chat_id=os.environ["TELEGRAM_CHAT_ID"], caption=caption[:1024], parse_mode="HTML"),
+                      files=dict(photo=("chart.png", png, "image/png")))
+    if not r.ok:
+        print("Telegram photo error:", r.text); send(caption)
+
+
+def alert(sym, r):
+    """Send the alert with a chart; fall back to text if the chart fails."""
+    text = build(sym, r, r["daily"])
+    try:
+        d = r["dir"]; tp = r["ext"] - 0.1 * r["atr"] * d
+        levels = dict(zone=r["ema"], zone_w=0.3 * r["atr"], tp=tp)
+        if r.get("trigger"):
+            t = r["trigger"]
+            levels.update(entry=t["entry"], sl=t["sl"] - 0.15 * r["atr"] * d)
+        E = r["_h1"] if r["etf"] == "H1" else (r.get("_m15") if r.get("_m15") is not None
+                                                else closed_only(get_m15(sym), pd.Timedelta("15min")))
+        send_photo(chart.make(sym, r, r["_h1"], E, levels), text)
+    except Exception as ex:
+        print("chart failed", sym, ex); send(text)
+
+
 def load_state():
     try:
         with open(STATE_FILE) as f: return json.load(f)
@@ -159,8 +188,10 @@ def run(test=False, summary=False):
             if len(h1) < 600: raise RuntimeError(f"only {len(h1)} H1 bars")
             r = T.scan_symbol(h1, None)
             if r is None: continue
+            r["_h1"] = h1
             if r["state"] == "at EMA" and r["etf"] == "M15":
                 m15 = closed_only(get_m15(sym), pd.Timedelta("15min"))
+                r["_m15"] = m15
                 r["trigger"] = T.ltf_shift(m15, r["touch_time"], r["dir"])
             r["daily"] = daily_trend(h1)
             found.append((sym, r))
@@ -183,7 +214,7 @@ def run(test=False, summary=False):
         key = f"{sym}|{r['tf']}|{r['dir']}|{r['pulls'][-1]}"     # one setup = one pullback
         rank = {"near EMA": 1, "at EMA": 2, "entry": 3}[level]
         if state.get(key, {}).get("rank", 0) >= rank: continue    # already told you
-        send(build(sym, r, r["daily"]))
+        alert(sym, r)
         state[key] = dict(rank=rank, t=now); sent += 1
 
     if summary or test:

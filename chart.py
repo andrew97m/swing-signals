@@ -1,0 +1,56 @@
+"""Chart image for a Telegram alert: trend timeframe on top, entry timeframe below."""
+import io
+import numpy as np
+import pandas as pd
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.patches import Rectangle
+import trendcore as T
+
+BG = "#e3e8f0"; UP = "#8a8f97"; DN = "#111418"; EMA_C = "#2f6fdf"
+LUSAKA = pd.Timedelta(hours=2)
+
+
+def _panel(ax, df, title, lv, n):
+    e = T.ema(df.close).iloc[-n:]; df = df.iloc[-n:]
+    x = np.arange(len(df)); o, h, l, c = (df[k].to_numpy() for k in ("open", "high", "low", "close"))
+    for i in x:
+        col = UP if c[i] >= o[i] else DN
+        ax.vlines(i, l[i], h[i], color=col, lw=0.9, zorder=2)
+        b0, b1 = min(o[i], c[i]), max(o[i], c[i])
+        ax.add_patch(Rectangle((i - 0.31, b0), 0.62, max(b1 - b0, (h[i] - l[i]) * 0.02 + 1e-12), color=col, zorder=3))
+    ax.plot(x, e.to_numpy(), color=EMA_C, lw=1.4, zorder=4)
+    x0, x1 = len(df) - 0.5, len(df) + max(8, n * 0.15)
+    lo, hi = l.min(), h.max()
+    if lv.get("zone") is not None:
+        z, w = lv["zone"], lv["zone_w"]
+        ax.axhspan(z - w, z + w, color="#f2c14e", alpha=0.28, zorder=0)
+    if lv.get("entry") is not None:
+        en, sl, tp = lv["entry"], lv["sl"], lv["tp"]
+        ax.add_patch(Rectangle((x0, min(en, tp)), x1 - x0, abs(tp - en), color="#5cc28a", alpha=0.4, zorder=1))
+        ax.add_patch(Rectangle((x0, min(en, sl)), x1 - x0, abs(en - sl), color="#e0606a", alpha=0.4, zorder=1))
+        ax.hlines(en, x0, x1, color="#333", lw=0.8, zorder=5)
+        ax.text(x1 + 0.4, sl, "SL", fontsize=8, va="center", color="#b42318", fontweight="bold")
+        lo, hi = min(lo, sl, tp), max(hi, sl, tp)
+    if lv.get("tp") is not None:
+        ax.hlines(lv["tp"], 0, x1, color="#1e7a46", lw=0.8, ls="--", zorder=5)
+        ax.text(x1 + 0.4, lv["tp"], "TP", fontsize=8, va="center", color="#1e7a46", fontweight="bold")
+        lo, hi = min(lo, lv["tp"]), max(hi, lv["tp"])
+    ax.set_xlim(-1, x1 + 2); pad = (hi - lo) * 0.06; ax.set_ylim(lo - pad, hi + pad)
+    ax.set_facecolor(BG); ax.grid(alpha=0.25, lw=0.5); ax.yaxis.tick_right(); ax.tick_params(labelsize=8, colors="#333")
+    idx = df.index + LUSAKA; t = np.linspace(0, len(df) - 1, 5).astype(int)
+    ax.set_xticks(t); ax.set_xticklabels([idx[k].strftime("%d %b %H:%M") for k in t], fontsize=7.5)
+    ax.text(0.01, 0.97, title, transform=ax.transAxes, fontsize=10, fontweight="bold", va="top", color="#222",
+            bbox=dict(facecolor="white", alpha=0.85, edgecolor="none", pad=3))
+
+
+def make(sym, r, h1, etf_df, levels):
+    big = T.resample(h1, T.TFS[r["tf"]])
+    fig, (a1, a2) = plt.subplots(2, 1, figsize=(9, 8.4), gridspec_kw={"height_ratios": [1.4, 1]})
+    _panel(a1, big, f"{sym} · {r['tf']} (trend) — yellow = EMA zone", levels, 100)
+    lv2 = {k: v for k, v in levels.items() if k != "zone"}
+    _panel(a2, etf_df, f"{sym} · {r['etf']} (entry)", lv2, 80)
+    plt.tight_layout(h_pad=1.0)
+    buf = io.BytesIO(); fig.savefig(buf, format="png", dpi=80, facecolor="white"); plt.close(fig)
+    return buf.getvalue()
