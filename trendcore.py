@@ -14,7 +14,7 @@ import pandas as pd
 
 TFS = {"1H": "1h", "2H": "2h", "3H": "3h", "4H": "4h", "6H": "6h", "8H": "8h", "12H": "12h"}
 P = dict(zz_atr=2.0,          # a swing needs a move of this many ATR to count
-         touch_above=0.6,     # wick must get within this many ATR of the EMA ...
+         touch_above=0.03,    # wick must actually reach the EMA (0.03 ATR ≈ 1 pip allowance for feed differences)
          touch_below=1.0,     # ... and may poke through it by at most this many ATR
          close_below=0.25,    # candle must close no further than this past the EMA
          need=2,              # pullbacks in a row that must have respected the EMA
