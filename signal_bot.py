@@ -33,13 +33,14 @@ def td_symbol(sym):
 
 
 _last_call = [0.0]
+CALLS = [0]
 
 
 def twelvedata(sym, interval, n):
     # free plan: 8 requests a minute
     wait = 8.2 - (time.time() - _last_call[0])
     if wait > 0: time.sleep(wait)
-    _last_call[0] = time.time()
+    _last_call[0] = time.time(); CALLS[0] += 1
     r = requests.get("https://api.twelvedata.com/time_series", timeout=30, params=dict(
         symbol=td_symbol(sym), interval=interval, outputsize=n, timezone="UTC", order="ASC",
         apikey=os.environ["TWELVEDATA_KEY"]))
@@ -135,6 +136,42 @@ def alert(sym, r):
         print("chart failed", sym, ex); send(text)
 
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+WATCH_FILE = os.path.join(HERE, "watch.json")
+CACHE_DIR = os.path.join(HERE, "cache")
+MAX_WATCH = 4           # quick checks cover at most this many markets
+DAILY_BUDGET = 760      # stay under Twelve Data's 800 requests a day
+
+
+def load_watch():
+    try:
+        with open(WATCH_FILE) as f: w = json.load(f)
+    except Exception: w = {}
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    if w.get("day") != today: w["day"], w["calls"] = today, 0
+    w.setdefault("items", [])
+    return w
+
+
+def save_watch(w):
+    w["calls"] = w.get("calls", 0) + CALLS[0]; CALLS[0] = 0
+    with open(WATCH_FILE, "w") as f: json.dump(w, f, indent=1, default=str)
+
+
+def to_json(sym, r):
+    keep = ("dir", "state", "gap", "ema", "atr", "ext", "prev_pull", "tf", "etf", "daily", "others")
+    j = {k: r[k] for k in keep if k in r}
+    j["sym"] = sym; j["touch_time"] = str(r["touch_time"]) if r.get("touch_time") is not None else None
+    j["pulls"] = [str(p) for p in r["pulls"]]
+    return j
+
+
+def from_json(j):
+    r = dict(j); r["pulls"] = [pd.Timestamp(p) for p in j["pulls"]]
+    r["touch_time"] = pd.Timestamp(j["touch_time"]) if j.get("touch_time") else None
+    return r
+
+
 def load_state():
     try:
         with open(STATE_FILE) as f: return json.load(f)
@@ -222,10 +259,47 @@ def run(test=False, summary=False):
         head = "🤖 Bot test — working ✅" if test else f"☀️ Clear trends this morning ({len(found)})"
         send(head + "\n" + ("\n".join(rows) if rows else "No clear trends right now.")
              + (f"\n\n⚠️ Data errors: {len(errors)}\n" + "\n".join(errors[:5]) if errors else ""))
+    # markets at the EMA with an M15 trigger get re-checked every 15 minutes
+    w = load_watch(); os.makedirs(CACHE_DIR, exist_ok=True)
+    watch = [(s, r) for s, r in found if r["state"] == "at EMA" and r["etf"] == "M15"][:MAX_WATCH]
+    w["items"] = [to_json(s, r) for s, r in watch]
+    for f in os.listdir(CACHE_DIR): os.remove(os.path.join(CACHE_DIR, f))
+    for s, r in watch: r["_h1"].tail(1500).to_csv(os.path.join(CACHE_DIR, f"{s}_H1.csv"))
+    save_watch(w)
     save_state(state)
     print(f"scanned {len(WATCHLIST)}, clear trends {len(found)}, alerts sent {sent}, errors {len(errors)}")
 
 
+def quick():
+    """15-minute check: only markets already at the EMA, looking for the M15 shift."""
+    w = load_watch()
+    if not w["items"]: print("quick: nothing to watch"); return
+    if w["calls"] + len(w["items"]) > DAILY_BUDGET: print("quick: daily data budget used up"); return
+    state = load_state(); now = time.time(); sent = 0
+    for j in w["items"]:
+        sym = j["sym"]; r = from_json(j)
+        key = f"{sym}|{r['tf']}|{r['dir']}|{r['pulls'][-1]}"
+        if state.get(key, {}).get("rank", 0) >= 3: continue          # entry already sent
+        try:
+            m15 = closed_only(get_m15(sym), pd.Timedelta("15min"))
+            h1 = pd.read_csv(os.path.join(CACHE_DIR, f"{sym}_H1.csv"), index_col=0, parse_dates=True)
+            t = T.ltf_shift(m15, r["touch_time"], r["dir"])
+            if t is None: continue
+            d = r["dir"]; sl = t["sl"] - 0.15 * r["atr"] * d; tp = r["ext"] - 0.1 * r["atr"] * d
+            risk = (t["entry"] - sl) * d; R = (tp - t["entry"]) * d / risk if risk > 0 else 0
+            # trend broken since the hourly scan? (price through the last pullback extreme)
+            broke = (m15.low.iloc[-8:].min() < r["prev_pull"]) if d == 1 else (m15.high.iloc[-8:].max() > r["prev_pull"])
+            if R < MIN_R or broke: print(f"quick skip {sym}: R={R:.1f} broke={broke}"); continue
+            r.update(trigger=t, _h1=h1, _m15=m15)
+            alert(sym, r); state[key] = dict(rank=3, t=now); sent += 1
+        except Exception as ex:
+            print("quick ERROR", sym, ex)
+    save_watch(w); save_state(state)
+    print(f"quick: watched {len(w['items'])}, entries sent {sent}")
+
+
 if __name__ == "__main__":
+    if "--quick" in sys.argv:
+        quick(); sys.exit()
     hour = datetime.now(timezone.utc).hour
     run(test="--test" in sys.argv, summary=("--summary" in sys.argv) or hour == 4)
