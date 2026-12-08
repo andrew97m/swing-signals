@@ -21,6 +21,9 @@ P = dict(zz_atr=2.0,          # a swing needs a move of this many ATR to count
          sep_bars=6,          # ... and the touches must be at least this many bars apart
          pull_close=0.1,      # counted touches: candle may close at most this far past the EMA (Round 3)
          cur_wick=1.0,        # current pullback: wicks may poke at most this far past the EMA (Round 3, tested 0.5-1.5)
+         max_pull_bars=12,    # Round 3: the pullback must reach the EMA within this many candles of the last extreme (no dragging/consolidation)
+         min_slope=1.0,       # Round 3: EMA must have moved at least this many ATR in the trend direction over 20 candles (not flat)
+         max_ext_step=4.0,    # Round 3: the last extreme may not overshoot the previous one by more than this many ATR (stretched = reversal look)
          need=2,              # pullbacks in a row that must have respected the EMA
          near_atr=0.6)        # "heading to EMA" alert distance
 
@@ -115,6 +118,11 @@ def analyse_core(e, a, hi, lo, c, piv, leg, n, index, p=P):
     # Round 3: a pullback that breaks well through the EMA is not a clean touch
     beyond = ((e[ext_i + 1:n + 1] - lo[ext_i + 1:n + 1]) if d == 1 else (hi[ext_i + 1:n + 1] - e[ext_i + 1:n + 1])) / a[ext_i + 1:n + 1]
     if len(beyond) and beyond.max() > p.get("cur_wick", 9): return None
+    # Round 3: consolidation and stretched-swing filters
+    t_end = touch_k if touch_k is not None else n
+    if t_end - ext_i > p.get("max_pull_bars", 9999): return None
+    if n >= 20 and (e[n] - e[n - 20]) * d / a[n] < p.get("min_slope", -99): return None
+    if len(ext_list) >= 2 and (ext_list[-1][1] - ext_list[-2][1]) * d / a[ext_list[-1][0]] > p.get("max_ext_step", 99): return None
     if touch_k is not None: state = "at EMA"
     elif gap <= p["near_atr"]: state = "near EMA"
     else: state = "waiting"
