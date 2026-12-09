@@ -22,6 +22,7 @@
    "tp": 106.1900410639384
   },
   "04fd6f5534": {
+   "answered": "2026-12-09T11:28:43.111066+00:00",
    "atr": 0.0033726404105731476,
    "daily": -1,
    "dir": -1,
@@ -36,6 +37,7 @@
    "setup": "flip",
    "sl": 1.8605781434024273,
    "sym": "GBPCAD",
+   "take": "skip",
    "tf": "6H",
    "tier": "W",
    "tp": 1.8435772640410573
@@ -81,6 +83,7 @@
    "tp": 1.3027421918647197
   },
   "4e47e5b71b": {
+   "answered": "2026-12-09T11:29:26.554176+00:00",
    "atr": 0.0008007249418103062,
    "daily": -1,
    "dir": 1,
@@ -95,6 +98,7 @@
    "setup": "continuation",
    "sl": 0.5615397819311266,
    "sym": "AUDCHF",
+   "take": "skip",
    "tf": "1H",
    "tier": "W",
    "tp": 0.5643499275058189
@@ -119,7 +123,7 @@
    "tp": 1.427860355744885
   },
   "76cee3daab": {
-   "answered": "2026-12-09T09:28:57.379956+00:00",
+   "answered": "2026-12-09T11:26:19.547114+00:00",
    "atr": 0.3579439525510502,
    "daily": -1,
    "dir": -1,
@@ -347,6 +351,14 @@
   {
    "at": "2026-12-09T08:15:36+00:00",
    "text": "GU skip because the market is too choppy, cutting through the ema without a clear trend"
+  },
+  {
+   "at": "2026-12-09T11:28:33+00:00",
+   "text": "Gbpcad has a much cleaner trend on the 2h, touching ema 4 times and rejecting, and now it has crossed over and started creating new swing highs and lows, so it's a flip on a 2h timeframe, wait for trend to form to the upside"
+  },
+  {
+   "at": "2026-12-09T11:29:56+00:00",
+   "text": "Audchf has no clear trend on any timeframe, it's in the transition phase"
   }
  ],
  "offset": 254652618
