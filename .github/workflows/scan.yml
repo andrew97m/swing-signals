@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: scan
@@ -27,6 +28,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Make sure the tap listener is running
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh run list -w listen.yml -R "$GITHUB_REPOSITORY" --json status -q '[.[] | select(.status=="in_progress" or .status=="queued" or .status=="pending" or .status=="waiting")] | length')
+          if [ "$n" = "0" ]; then gh workflow run listen.yml -R "$GITHUB_REPOSITORY" && echo "started listener"; else echo "listener already running"; fi
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

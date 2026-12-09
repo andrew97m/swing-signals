@@ -99,13 +99,13 @@ def daily_trend(h1):
     return 0
 
 
-def send(text):
+def send(text, aid=None):
     if DRY:
-        print("---- TELEGRAM ----\n" + text); return
-    r = requests.post(f"https://api.telegram.org/bot{os.environ['TELEGRAM_TOKEN']}/sendMessage", timeout=30,
-                      data=dict(chat_id=os.environ["TELEGRAM_CHAT_ID"], text=text, parse_mode="HTML",
-                                disable_web_page_preview=True))
-    if not r.ok: print("Telegram error:", r.text)
+        print("---- TELEGRAM ----\n" + text); return None
+    data = dict(chat_id=os.environ["TELEGRAM_CHAT_ID"], text=text, parse_mode="HTML", disable_web_page_preview=True)
+    if aid: data["reply_markup"] = buttons(aid)
+    res = tg("sendMessage", data=data)
+    return res.get("message_id") if res else None
 
 
 def buttons(aid, chosen=None):
@@ -116,7 +116,14 @@ def buttons(aid, chosen=None):
 
 
 def tg(method, **data):
-    r = requests.post(f"https://api.telegram.org/bot{os.environ['TELEGRAM_TOKEN']}/{method}", timeout=60, **data)
+    for k in range(4):   # Telegram sometimes drops the connection: try again before giving up
+        try:
+            r = requests.post(f"https://api.telegram.org/bot{os.environ['TELEGRAM_TOKEN']}/{method}", timeout=90, **data)
+            break
+        except requests.RequestException as ex:
+            print("Telegram connection problem:", method, ex)
+            if k == 3: return None
+            time.sleep(5 * (k + 1))
     j = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
     if not j.get("ok"): print("Telegram error:", method, r.text[:300])
     return j.get("result")
@@ -131,7 +138,7 @@ def send_photo(png, caption, aid=None):
     if aid: data["reply_markup"] = buttons(aid)
     res = tg("sendPhoto", data=data, files=dict(photo=("chart.png", png, "image/png")))
     if res is None:
-        send(caption); return None
+        return send(caption, aid)
     return res.get("message_id")
 
 
@@ -149,48 +156,41 @@ def save_labels(L):
     with open(LABELS_FILE, "w") as f: json.dump(L, f, indent=1, sort_keys=True, default=str)
 
 
+TAPS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "taps.json")
+
+
 def collect():
-    """Read button taps and replies sent since the last run and store them in labels.json."""
-    if DRY or not os.environ.get("TELEGRAM_TOKEN"): return
+    """Copy the Take/Skip taps and replies saved by listen.py (taps.json) into labels.json."""
+    try:
+        with open(TAPS_FILE) as f: T = json.load(f)
+    except Exception: return
     L = load_labels(); by_msg = {str(v.get("msg")): k for k, v in L["alerts"].items() if v.get("msg")}
-    wh = tg("getWebhookInfo", data={}) or {}
-    if wh.get("url"):
-        print("webhook was set, removing it so taps can be read"); tg("deleteWebhook", data={})
-    ups = tg("getUpdates", data=dict(offset=L["offset"], timeout=0,
-                                     allowed_updates=json.dumps(["callback_query", "message"]))) or []
-    print("telegram: pending updates", wh.get("pending_update_count"), "| received", len(ups),
-          "| kinds", [k for u in ups for k in u if k != "update_id"])
-    for u in ups:
-        L["offset"] = u["update_id"] + 1
-        cq = u.get("callback_query")
-        if cq and ":" in cq.get("data", ""):
-            kind, aid = cq["data"].split(":", 1)
-            choice = "take" if kind == "T" else "skip"
-            if aid in L["alerts"]:
-                L["alerts"][aid].update(take=choice, answered=datetime.now(timezone.utc).isoformat())
-            # (no answerCallbackQuery: Telegram only accepts it within seconds, and the bot runs every 15 minutes)
-            m = cq.get("message") or {}
-            if m: tg("editMessageReplyMarkup", data=dict(chat_id=m["chat"]["id"], message_id=m["message_id"],
-                                                          reply_markup=buttons(aid, choice)))
-            continue
-        msg = u.get("message")
-        if msg and msg.get("text") and not msg["text"].startswith("/"):
-            rep = str((msg.get("reply_to_message") or {}).get("message_id"))
-            if rep in by_msg:
-                a = L["alerts"][by_msg[rep]]
-                a["note"] = (a.get("note", "") + " | " if a.get("note") else "") + msg["text"]
-            else:
-                L["notes"].append(dict(text=msg["text"], at=datetime.fromtimestamp(msg["date"], timezone.utc).isoformat()))
+    n = 0
+    for aid, t in T.get("taps", {}).items():
+        if aid in L["alerts"] and L["alerts"][aid].get("answered") != t["at"]:
+            L["alerts"][aid].update(take=t["take"], answered=t["at"]); n += 1
+    seen = {(x.get("at"), x.get("text")) for x in L["notes"]}
+    for x in T.get("notes", []):
+        rep = str(x.get("reply_to"))
+        if rep in by_msg:
+            a = L["alerts"][by_msg[rep]]
+            if x["text"] not in a.get("note", ""):
+                a["note"] = (a.get("note", "") + " | " if a.get("note") else "") + x["text"]; n += 1
+        elif (x["at"], x["text"]) not in seen:
+            L["notes"].append(dict(text=x["text"], at=x["at"])); n += 1
     save_labels(L)
-    print(f"collected {len(ups)} Telegram updates")
+    print(f"merged {n} taps/notes from taps.json")
 
 
 def alert(sym, r, demo=False):
     """Send the alert with a chart; fall back to text if the chart fails."""
     text = build(sym, r, r["daily"])
     if demo: text = "<i>DEMO, not a live signal</i>\n" + text
+    level = "entry" if r.get("trigger") else r["state"]
+    aid = hashlib.md5(f"{sym}|{r['tf']}|{r['dir']}|{r['pulls'][-1]}|{level}".encode()).hexdigest()[:10]
+    if demo: aid = "demo" + aid[:6]
+    d = r["dir"]; tp = r["ext"] - 0.1 * r["atr"] * d; levels = {}
     try:
-        d = r["dir"]; tp = r["ext"] - 0.1 * r["atr"] * d
         levels = dict(zone=r["ema"], zone_w=0.3 * r["atr"], tp=tp)
         if r.get("setup") == "flip" and r.get("broken") is not None: levels["broken"] = r["broken"]
         if r.get("trigger"):
@@ -206,11 +206,12 @@ def alert(sym, r, demo=False):
             levels.update(entry=en, sl=sl, planned=True, meet_bars=bars, ema_now=r["ema"])
         E = r["_h1"] if r["etf"] == "H1" else (r.get("_m15") if r.get("_m15") is not None
                                                 else closed_only(get_m15(sym), pd.Timedelta("15min")))
-        level = "entry" if r.get("trigger") else r["state"]
-        aid = hashlib.md5(f"{sym}|{r['tf']}|{r['dir']}|{r['pulls'][-1]}|{level}".encode()).hexdigest()[:10]
-        if demo: aid = "demo" + aid[:6]
-        mid = send_photo(chart.make(sym, r, r["_h1"], E, levels), text, aid)
-        if demo: return
+        png = chart.make(sym, r, r["_h1"], E, levels)
+    except Exception as ex:
+        print("chart failed", sym, ex); png = None
+    mid = send_photo(png, text, aid) if png else send(text, aid)
+    if demo: return
+    try:
         L = load_labels()
         L["alerts"][aid] = dict(sym=sym, tf=r["tf"], dir=r["dir"], level=level, msg=mid, tier=r.get("tier"), setup=r.get("setup"),
                                 sent=datetime.now(timezone.utc).isoformat(), ema=r["ema"], atr=r["atr"],
@@ -218,7 +219,7 @@ def alert(sym, r, demo=False):
                                 entry=levels.get("entry"), sl=levels.get("sl"))
         save_labels(L)
     except Exception as ex:
-        print("chart failed", sym, ex); send(text)
+        print("saving alert failed", sym, ex)
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
