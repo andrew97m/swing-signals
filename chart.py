@@ -81,8 +81,8 @@ def meet_point(sym, r, h1=None):
 
 def make(sym, r, h1, etf_df, levels):
     big = T.resample(h1, T.TFS[r["tf"]])
-    # heading to the EMA: no trigger to look for yet, so only the trend chart
-    two = bool(r.get("trigger")) or r.get("state") == "at EMA"
+    # heads-ups (heading / at the EMA): only the trend chart
+    two = bool(r.get("trigger"))          # only entries get the lower-timeframe chart
     if two:
         fig, (a1, a2) = plt.subplots(2, 1, figsize=(10, 9.6), gridspec_kw={"height_ratios": [1.5, 1.2]})
     else:
