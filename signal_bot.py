@@ -297,7 +297,7 @@ def build(sym, r, dd):
         lines += [f"Price has touched the EMA zone ({fmt(sym, r['ema'])}).",
                   f"Wait for a {r['etf']} structure shift. Target ~{fmt(sym, tp)}."]
     else:
-        lines[0] = "📈 " + lines[0] + " — HEADING TO THE EMA"
+        lines[0] = lines[0] + " — HEADING TO THE EMA"
         lines += [f"EMA zone {fmt(sym, r['ema'])} ({r['gap']:.1f} ATR away).",
                   f"Then wait for a {r['etf']} shift. Target ~{fmt(sym, tp)}."]
     return "\n".join(lines)
