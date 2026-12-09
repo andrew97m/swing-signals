@@ -1,6 +1,7 @@
 {
  "alerts": {
   "043b10738c": {
+   "answered": "2026-12-09T08:15:28.913406+00:00",
    "atr": 0.2644893606160405,
    "daily": -1,
    "dir": 1,
@@ -15,6 +16,7 @@
    "setup": "flip",
    "sl": 105.62630192535536,
    "sym": "AUDJPY",
+   "take": "skip",
    "tf": "4H",
    "tier": "W",
    "tp": 106.1900410639384
@@ -39,6 +41,7 @@
    "tp": 40952.81567421381
   },
   "3e8cefef6b": {
+   "answered": "2026-12-09T08:15:29.379802+00:00",
    "atr": 0.0010780813528040295,
    "daily": -1,
    "dir": 1,
@@ -53,6 +56,7 @@
    "setup": "continuation",
    "sl": 1.299326293039914,
    "sym": "GBPUSD",
+   "take": "skip",
    "tf": "1H",
    "tier": "W",
    "tp": 1.3027421918647197
@@ -238,7 +242,11 @@
   {
    "at": "2026-12-09T07:07:36+00:00",
    "text": "Who am I talking to here"
+  },
+  {
+   "at": "2026-12-09T08:14:47+00:00",
+   "text": "AJ skip because it hasn't yet formed a flip, it simply crossed over the EMA in a consolidating market, not a trending one"
   }
  ],
- "offset": 254652614
+ "offset": 254652617
 }
