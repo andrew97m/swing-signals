@@ -55,12 +55,14 @@ def _panel(ax, df, title, lv, n, marks=None, d=1):
 
 def make(sym, r, h1, etf_df, levels):
     big = T.resample(h1, T.TFS[r["tf"]])
-    fig, (a1, a2) = plt.subplots(2, 1, figsize=(9, 8.4), gridspec_kw={"height_ratios": [1.4, 1]})
+    fig, (a1, a2) = plt.subplots(2, 1, figsize=(10, 8.6), gridspec_kw={"height_ratios": [1.6, 1]})
     marks = [pd.Timestamp(p) for p in r.get("pulls", [])]
-    n = 100
+    n = 180
     if marks and marks[0] in big.index:   # widen the window so both counted touches are visible
-        n = min(300, max(100, len(big) - big.index.get_loc(marks[0]) + 8))
-    _panel(a1, big, f"{sym} · {r['tf']} (trend) — red circles 1, 2 = the EMA touches counted", levels, n, marks, r["dir"])
+        n = min(320, max(180, len(big) - big.index.get_loc(marks[0]) + 20))
+    what = "red circle = where the break started" if r.get("setup") == "flip" else (
+        "red circles = the EMA touches counted" if len(marks) > 1 else "red circle = the EMA touch counted")
+    _panel(a1, big, f"{sym} · {r['tf']} (trend) — {what}", levels, n, marks, r["dir"])
     lv2 = {k: v for k, v in levels.items() if k != "zone"}
     _panel(a2, etf_df, f"{sym} · {r['etf']} (entry)", lv2, 80)
     plt.tight_layout(h_pad=1.0)
