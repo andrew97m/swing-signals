@@ -92,7 +92,7 @@ def make(sym, r, h1, etf_df, levels):
     _panel(a1, big, f"{sym} · {r['tf']} (trend) — {what}", levels, n, marks, r["dir"])
     drop = ("zone", "broken") + (("entry", "sl", "planned") if levels.get("planned") else ())
     lv2 = {k: v for k, v in levels.items() if k not in drop}
-    _panel(a2, etf_df, f"{sym} · {r['etf']} (entry)", lv2, 160)
+    _panel(a2, etf_df, f"{sym} · {r['etf']} (entry)", lv2, 120)
     plt.tight_layout(h_pad=1.0)
     buf = io.BytesIO(); fig.savefig(buf, format="png", dpi=80, facecolor="white"); plt.close(fig)
     return buf.getvalue()
