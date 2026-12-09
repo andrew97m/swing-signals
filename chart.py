@@ -81,7 +81,12 @@ def meet_point(sym, r, h1=None):
 
 def make(sym, r, h1, etf_df, levels):
     big = T.resample(h1, T.TFS[r["tf"]])
-    fig, (a1, a2) = plt.subplots(2, 1, figsize=(10, 9.6), gridspec_kw={"height_ratios": [1.5, 1.2]})
+    # heading to the EMA: no trigger to look for yet, so only the trend chart
+    two = bool(r.get("trigger")) or r.get("state") == "at EMA"
+    if two:
+        fig, (a1, a2) = plt.subplots(2, 1, figsize=(10, 9.6), gridspec_kw={"height_ratios": [1.5, 1.2]})
+    else:
+        fig, a1 = plt.subplots(1, 1, figsize=(10, 5.8))
     marks = [pd.Timestamp(p) for p in r.get("pulls", [])]
     n = 180
     if marks and marks[0] in big.index:   # widen the window so both counted touches are visible
@@ -92,7 +97,7 @@ def make(sym, r, h1, etf_df, levels):
     _panel(a1, big, f"{sym} · {r['tf']} (trend) — {what}", levels, n, marks, r["dir"])
     drop = ("zone", "broken") + (("entry", "sl", "planned") if levels.get("planned") else ())
     lv2 = {k: v for k, v in levels.items() if k not in drop}
-    _panel(a2, etf_df, f"{sym} · {r['etf']} (entry)", lv2, 120)
+    if two: _panel(a2, etf_df, f"{sym} · {r['etf']} (entry)", lv2, 120)
     plt.tight_layout(h_pad=1.0)
     buf = io.BytesIO(); fig.savefig(buf, format="png", dpi=80, facecolor="white"); plt.close(fig)
     return buf.getvalue()
