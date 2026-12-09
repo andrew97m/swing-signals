@@ -109,8 +109,8 @@ def send(text):
 
 
 def buttons(aid, chosen=None):
-    t = "✅ Take" + (" ✓" if chosen == "take" else "")
-    s = "❌ Skip" + (" ✓" if chosen == "skip" else "")
+    t = "Take" + (" ✓" if chosen == "take" else "")
+    s = "Skip" + (" ✓" if chosen == "skip" else "")
     return json.dumps({"inline_keyboard": [[{"text": t, "callback_data": f"T:{aid}"},
                                             {"text": s, "callback_data": f"S:{aid}"}]]})
 
@@ -267,14 +267,14 @@ def pip_value_per_lot(sym):
 
 def build(sym, r, dd):
     d = r["dir"]; side = "LONG" if d == 1 else "SHORT"
-    arrow = "🟢" if d == 1 else "🔴"
     daily = "with" if dd == d else ("against" if dd == -d else "flat")
     tp = r["ext"] - 0.1 * r["atr"] * d
     flip = r.get("setup") == "flip"
-    tier = "⭐ A-SETUP" if r.get("tier") == "A" else ("👀 WATCH · flip" if flip else "👀 WATCH")
+    grade = "🟣" if r.get("tier") == "A" else "🔵"
+    tier = "A-setup" if r.get("tier") == "A" else ("B-setup · flip" if flip else "B-setup")
     why = ("Flip: old trend's last swing broken, first pullback to the EMA" if flip else
            f"Trend: last {'2 pullbacks' if r.get('tier') == 'A' else 'pullback'} respected the {r['tf']} EMA")
-    lines = [f"{arrow} <b>{sym} {r['tf']} {side}</b>", f"{tier} · daily trend: {daily}", why]
+    lines = [f"{grade} <b>{sym} {r['tf']} {side}</b>", f"{tier} · daily trend: {daily}", why]
     if r.get("tier") != "A": lines.append("Not a backtested setup on its own: your call.")
     if r.get("others"): lines.append("Also clear on: " + ", ".join(r["others"]))
     if r.get("trigger"):
@@ -283,7 +283,7 @@ def build(sym, r, dd):
         risk = (entry - sl) * d; R = (tp - entry) * d / risk if risk > 0 else float("nan")
         tp1 = entry + 0.5 * (tp - entry)
         stop_p = risk / pip(sym); lots100 = 100 / (stop_p * pip_value_per_lot(sym)) if stop_p > 0 else 0
-        lines[0] = "✅ " + lines[0] + " — ENTRY"
+        lines[0] = "🟢 " + lines[0] + " — ENTRY"
         age = (pd.Timestamp.now(tz="UTC").tz_convert(None) - t["time"]).total_seconds() / 3600
         late = f" ({age:.1f}h ago — check price hasn't run)" if age > 1.5 else ""
         lines += [f"{r['etf']} structure shift confirmed at {(t['time'] + LUSAKA):%H:%M} Lusaka{late}",
@@ -293,11 +293,11 @@ def build(sym, r, dd):
                   "Stop to −0.5R at +1R.",
                   "Rules: max 3 open · no new trade while one is losing · stop at −20% drawdown"]
     elif r["state"] == "at EMA":
-        lines[0] = "📍 " + lines[0] + " — AT THE EMA"
+        lines[0] = lines[0] + " — AT THE EMA"
         lines += [f"Price has touched the EMA zone ({fmt(sym, r['ema'])}).",
                   f"Wait for a {r['etf']} structure shift. Target ~{fmt(sym, tp)}."]
     else:
-        lines[0] = "👀 " + lines[0] + " — HEADING TO THE EMA"
+        lines[0] = "📈 " + lines[0] + " — HEADING TO THE EMA"
         lines += [f"EMA zone {fmt(sym, r['ema'])} ({r['gap']:.1f} ATR away).",
                   f"Then wait for a {r['etf']} shift. Target ~{fmt(sym, tp)}."]
     return "\n".join(lines)
@@ -343,8 +343,8 @@ def run(test=False, summary=False):
         state[key] = dict(rank=rank, t=now); sent += 1
 
     if summary or test:
-        rows = [f"{'🟢' if r['dir'] == 1 else '🔴'} {'⭐' if r.get('tier') == 'A' else '👀'} {s} {r['tf']}{' flip' if r.get('setup') == 'flip' else ''} — {r['state']} ({r['gap']:.1f} ATR)" for s, r in found]
-        head = "🤖 Bot test — working ✅" if test else f"☀️ Clear trends this morning ({len(found)})"
+        rows = [f"{'🟣' if r.get('tier') == 'A' else '🔵'} {s} {r['tf']} {'long' if r['dir'] == 1 else 'short'}{' flip' if r.get('setup') == 'flip' else ''} — {r['state']} ({r['gap']:.1f} ATR)" for s, r in found]
+        head = "Bot test — working" if test else f"Clear trends this morning ({len(found)})"
         if test:
             # show one chart so you can see the images work
             live = [(s, r) for s, r in found if r["state"] != "waiting"] or found
@@ -353,7 +353,7 @@ def run(test=False, summary=False):
                 try: alert(s, r)
                 except Exception as ex: send(f"Chart test failed: {ex}")
         send(head + "\n" + ("\n".join(rows) if rows else "No clear trends right now.")
-             + (f"\n\n⚠️ Data errors: {len(errors)}\n" + "\n".join(errors[:5]) if errors else ""))
+             + (f"\n\nData errors: {len(errors)}\n" + "\n".join(errors[:5]) if errors else ""))
     # markets at the EMA with an M15 trigger get re-checked every 15 minutes
     w = load_watch(); os.makedirs(CACHE_DIR, exist_ok=True)
     watch = [(s, r) for s, r in found if r["state"] == "at EMA" and r["etf"] == "M15"][:MAX_WATCH]
