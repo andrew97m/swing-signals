@@ -42,6 +42,8 @@ jobs:
           MODE="${{ inputs.mode }}"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "$MODE" = "test" ]; then
             python signal_bot.py --test
+          elif [ "$MODE" = "demo" ]; then
+            python signal_bot.py --demo
           elif [ "$MODE" = "auto" ]; then
             python signal_bot.py --auto
           elif [ "$MODE" = "quick" ]; then

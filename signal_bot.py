@@ -185,9 +185,10 @@ def collect():
     print(f"collected {len(ups)} Telegram updates")
 
 
-def alert(sym, r):
+def alert(sym, r, demo=False):
     """Send the alert with a chart; fall back to text if the chart fails."""
     text = build(sym, r, r["daily"])
+    if demo: text = "<i>DEMO, not a live signal</i>\n" + text
     try:
         d = r["dir"]; tp = r["ext"] - 0.1 * r["atr"] * d
         levels = dict(zone=r["ema"], zone_w=0.3 * r["atr"], tp=tp)
@@ -198,7 +199,9 @@ def alert(sym, r):
                                                 else closed_only(get_m15(sym), pd.Timedelta("15min")))
         level = "entry" if r.get("trigger") else r["state"]
         aid = hashlib.md5(f"{sym}|{r['tf']}|{r['dir']}|{r['pulls'][-1]}|{level}".encode()).hexdigest()[:10]
+        if demo: aid = "demo" + aid[:6]
         mid = send_photo(chart.make(sym, r, r["_h1"], E, levels), text, aid)
+        if demo: return
         L = load_labels()
         L["alerts"][aid] = dict(sym=sym, tf=r["tf"], dir=r["dir"], level=level, msg=mid, tier=r.get("tier"), setup=r.get("setup"),
                                 sent=datetime.now(timezone.utc).isoformat(), ema=r["ema"], atr=r["atr"],
@@ -370,6 +373,36 @@ def run(test=False, summary=False):
     print(f"scanned {len(WATCHLIST)}, clear trends {len(found)}, alerts sent {sent}, errors {len(errors)}")
 
 
+def demo():
+    """Send one example of every alert type, built on today's real charts."""
+    found = []
+    for sym in WATCHLIST:
+        if len(found) >= 4: break
+        try:
+            h1 = closed_only(get_h1(sym), pd.Timedelta("1h"))
+            r = T.scan_symbol(h1, None)
+            if r: r.update(_h1=h1, daily=daily_trend(h1)); found.append((sym, r))
+        except Exception as ex: print("demo skip", sym, ex)
+    if not found: send("Demo: no clear trends right now to build examples from."); return
+    send(f"<b>Alert examples</b> ({len(found)} markets from today's charts). Prices are real, but these are not signals.")
+    pick = lambda k: found[k % len(found)]
+    def fake_entry(sym, r):
+        d = r["dir"]; en = r["ema"] + 0.2 * r["atr"] * d; sl = r["ema"] - 0.8 * r["atr"] * d
+        return dict(entry=float(en), sl=float(sl), time=pd.Timestamp.now(tz="UTC").tz_convert(None).floor("15min"))
+    cases = [("A", "near EMA", False), ("B", "at EMA", False), ("A", "at EMA", True), ("B", "at EMA", True)]
+    for k, (tier, state, entry) in enumerate(cases):
+        sym, r = pick(k); r = dict(r, tier=tier, state=state, trigger=None)
+        if tier == "A": r["setup"] = "continuation"
+        if entry:
+            r["trigger"] = fake_entry(sym, r)
+            if (r["trigger"]["entry"] - r["trigger"]["sl"]) * r["dir"] <= 0: continue
+        alert(sym, r, demo=True)
+    flips = [(s, r) for s, r in found if r.get("setup") == "flip"]
+    if flips: alert(flips[0][0], dict(flips[0][1], state="at EMA", trigger=None), demo=True)
+    rows = [f"{'🟣' if r.get('tier') == 'A' else '🔵'} {s} {r['tf']} {'long' if r['dir'] == 1 else 'short'}{' flip' if r.get('setup') == 'flip' else ''} — {r['state']} ({r['gap']:.1f} ATR)" for s, r in found]
+    send("<i>DEMO</i>\nClear trends this morning (" + str(len(found)) + ")\n" + "\n".join(rows))
+
+
 def quick():
     """15-minute check: only markets already at the EMA, looking for the M15 shift."""
     w = load_watch()
@@ -413,11 +446,13 @@ if __name__ == "__main__":
     try: collect()
     except Exception as ex: print("collect failed", ex)
     if "--collect" in sys.argv: sys.exit()
+    if "--demo" in sys.argv:
+        demo(); sys.exit()
     # if two timers both start the bot (GitHub schedule + cron-job.org), only the first run in a slot does the work
     w = load_watch(); now_ts = time.time()
     slot = "last_quick" if "--quick" in sys.argv else "last_full"
     gap = 8 * 60 if slot == "last_quick" else 40 * 60
-    if "--test" in sys.argv or "--collect" in sys.argv: slot = None
+    if "--test" in sys.argv or "--collect" in sys.argv or "--demo" in sys.argv: slot = None
     if slot and now_ts - w.get(slot, 0) < gap:
         print(f"skipped: another {slot[5:]} run {int((now_ts - w[slot]) / 60)} min ago"); sys.exit()
     if slot: w[slot] = now_ts; CALLS[0] = 0; save_watch(w)
