@@ -201,8 +201,9 @@ def alert(sym, r, demo=False):
             en, bars = chart.meet_point(sym, r)
             h = r["_h1"].iloc[-12:]
             ext_now = float(h.low.min() if d == 1 else h.high.max())
-            sl = min(ext_now, en - 0.5 * r["atr"]) if d == 1 else max(ext_now, en + 0.5 * r["atr"])
-            levels.update(entry=en, sl=sl - 0.15 * r["atr"] * d, planned=True, meet_bars=bars, ema_now=r["ema"])
+            # real stops in the backtest sat a median 1.13 ATR (trend TF) from entry: plan for that, or beyond the recent extreme
+            sl = min(ext_now - 0.15 * r["atr"], en - 1.15 * r["atr"]) if d == 1 else max(ext_now + 0.15 * r["atr"], en + 1.15 * r["atr"])
+            levels.update(entry=en, sl=sl, planned=True, meet_bars=bars, ema_now=r["ema"])
         E = r["_h1"] if r["etf"] == "H1" else (r.get("_m15") if r.get("_m15") is not None
                                                 else closed_only(get_m15(sym), pd.Timedelta("15min")))
         level = "entry" if r.get("trigger") else r["state"]
