@@ -153,8 +153,13 @@ def collect():
     """Read button taps and replies sent since the last run and store them in labels.json."""
     if DRY or not os.environ.get("TELEGRAM_TOKEN"): return
     L = load_labels(); by_msg = {str(v.get("msg")): k for k, v in L["alerts"].items() if v.get("msg")}
+    wh = tg("getWebhookInfo", data={}) or {}
+    if wh.get("url"):
+        print("webhook was set, removing it so taps can be read"); tg("deleteWebhook", data={})
     ups = tg("getUpdates", data=dict(offset=L["offset"], timeout=0,
                                      allowed_updates=json.dumps(["callback_query", "message"]))) or []
+    print("telegram: pending updates", wh.get("pending_update_count"), "| received", len(ups),
+          "| kinds", [k for u in ups for k in u if k != "update_id"])
     for u in ups:
         L["offset"] = u["update_id"] + 1
         cq = u.get("callback_query")
