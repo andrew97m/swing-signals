@@ -11,7 +11,7 @@
    "text": "Audchf has no clear trend on any timeframe, it's in the transition phase"
   }
  ],
- "offset": 254652626,
+ "offset": 254652627,
  "taps": {
   "04fd6f5534": {
    "at": "2026-12-09T11:28:43.111066+00:00",
@@ -24,6 +24,10 @@
   "76cee3daab": {
    "at": "2026-12-09T11:26:19.547114+00:00",
    "take": "take"
+  },
+  "c6fb03c572": {
+   "at": "2026-12-09T11:31:53.652458+00:00",
+   "take": "skip"
   },
   "d4876dd826": {
    "at": "2026-12-09T11:31:12.748000+00:00",
