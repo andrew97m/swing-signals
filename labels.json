@@ -1,6 +1,7 @@
 {
  "alerts": {
   "011367392b": {
+   "answered": "2026-12-09T16:11:10.576799+00:00",
    "atr": 0.3636519355320999,
    "daily": -1,
    "dir": -1,
@@ -15,6 +16,7 @@
    "setup": "continuation",
    "sl": 189.16619418340753,
    "sym": "CHFJPY",
+   "take": "take",
    "tf": "4H",
    "tier": "W",
    "tp": 187.70993519355324
@@ -299,6 +301,7 @@
    "tp": 1.3023827450850827
   },
   "b94fb9ce5b": {
+   "answered": "2026-12-09T16:08:43.247983+00:00",
    "atr": 0.001369971030633377,
    "daily": -1,
    "dir": 1,
@@ -313,6 +316,7 @@
    "setup": "flip",
    "sl": 0.657474504345405,
    "sym": "AUDUSD",
+   "take": "skip",
    "tf": "3H",
    "tier": "W",
    "tp": 0.6611130028969366
@@ -418,6 +422,7 @@
    "tp": 0.9346844891626809
   },
   "d64d3f26c0": {
+   "answered": "2026-12-09T16:09:19.222842+00:00",
    "atr": 0.19475053160342953,
    "daily": 1,
    "dir": 1,
@@ -432,6 +437,7 @@
    "setup": "flip",
    "sl": 112.54078808583353,
    "sym": "CADJPY",
+   "take": "take",
    "tf": "3H",
    "tier": "W",
    "tp": 113.42270494683964
@@ -642,6 +648,14 @@
   {
    "at": "2026-12-09T15:09:25+00:00",
    "text": "Skip nas100 because the swing didn't make a lower low, so it's no longer a downtrend"
+  },
+  {
+   "at": "2026-12-09T16:08:56+00:00",
+   "text": "Audusd wrong timeframe, look at 4h where touches are more clear"
+  },
+  {
+   "at": "2026-12-09T16:09:54+00:00",
+   "text": "Cadjpy is correct on the 4h timeframe, the touches are more clear on 4h, on the 3h the price crosses beyond the ema significantly"
   }
  ],
  "offset": 254652618
