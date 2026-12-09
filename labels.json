@@ -246,7 +246,11 @@
   {
    "at": "2026-12-09T08:14:47+00:00",
    "text": "AJ skip because it hasn't yet formed a flip, it simply crossed over the EMA in a consolidating market, not a trending one"
+  },
+  {
+   "at": "2026-12-09T08:15:36+00:00",
+   "text": "GU skip because the market is too choppy, cutting through the ema without a clear trend"
   }
  ],
- "offset": 254652617
+ "offset": 254652618
 }
