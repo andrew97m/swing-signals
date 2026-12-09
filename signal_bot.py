@@ -168,7 +168,7 @@ def collect():
             choice = "take" if kind == "T" else "skip"
             if aid in L["alerts"]:
                 L["alerts"][aid].update(take=choice, answered=datetime.now(timezone.utc).isoformat())
-            tg("answerCallbackQuery", data=dict(callback_query_id=cq["id"], text=f"Saved: {choice}"))
+            # (no answerCallbackQuery: Telegram only accepts it within seconds, and the bot runs every 15 minutes)
             m = cq.get("message") or {}
             if m: tg("editMessageReplyMarkup", data=dict(chat_id=m["chat"]["id"], message_id=m["message_id"],
                                                           reply_markup=buttons(aid, choice)))
