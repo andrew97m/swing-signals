@@ -332,7 +332,6 @@ def run(test=False, summary=False):
     sent = 0
     for sym, r in found:
         if r["state"] == "waiting": continue
-        if r.get("tier") != "A" and r["state"] == "near EMA": continue   # Watch tier: only at-EMA and entry alerts
         if r.get("trigger"):
             # only a real entry if it is fresh and there is room to the target
             t = r["trigger"]; d = r["dir"]
