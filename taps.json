@@ -21,7 +21,7 @@
    "text": "Skip nas100 because the swing didn't make a lower low, so it's no longer a downtrend"
   }
  ],
- "offset": 254652630,
+ "offset": 254652631,
  "taps": {
   "04fd6f5534": {
    "at": "2026-12-09T11:28:43.111066+00:00",
@@ -34,6 +34,10 @@
   "76cee3daab": {
    "at": "2026-12-09T11:26:19.547114+00:00",
    "take": "take"
+  },
+  "b94fb9ce5b": {
+   "at": "2026-12-09T16:08:43.247983+00:00",
+   "take": "skip"
   },
   "c6fb03c572": {
    "at": "2026-12-09T11:31:53.652458+00:00",
