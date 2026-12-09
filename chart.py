@@ -25,7 +25,8 @@ def _panel(ax, df, title, lv, n, marks=None, d=1):
     lo, hi = l.min(), h.max()
     if lv.get("zone") is not None:
         z, w = lv["zone"], lv["zone_w"]
-        ax.axhspan(z - w, z + w, color="#f2c14e", alpha=0.28, zorder=0)
+        zx = max(0, len(df) - 12)                      # only where price is now: the EMA moves, so a full-width band misleads
+        ax.add_patch(Rectangle((zx, z - w), x1 - zx, 2 * w, color="#f2c14e", alpha=0.35, zorder=0))
     if lv.get("entry") is not None:
         en, sl, tp = lv["entry"], lv["sl"], lv["tp"]
         ax.add_patch(Rectangle((x0, min(en, tp)), x1 - x0, abs(tp - en), color="#5cc28a", alpha=0.4, zorder=1))
@@ -33,6 +34,10 @@ def _panel(ax, df, title, lv, n, marks=None, d=1):
         ax.hlines(en, x0, x1, color="#333", lw=0.8, zorder=5)
         ax.text(x1 + 0.4, sl, "SL", fontsize=8, va="center", color="#b42318", fontweight="bold")
         lo, hi = min(lo, sl, tp), max(hi, sl, tp)
+    if lv.get("broken") is not None:
+        ax.hlines(lv["broken"], 0, x1, color="#7b3fbf", lw=1.0, ls="--", zorder=5)
+        ax.text(x1 + 0.4, lv["broken"], "broken", fontsize=8, va="center", color="#7b3fbf", fontweight="bold")
+        lo, hi = min(lo, lv["broken"]), max(hi, lv["broken"])
     if lv.get("tp") is not None:
         ax.hlines(lv["tp"], 0, x1, color="#1e7a46", lw=0.8, ls="--", zorder=5)
         ax.text(x1 + 0.4, lv["tp"], "TP", fontsize=8, va="center", color="#1e7a46", fontweight="bold")
@@ -60,10 +65,11 @@ def make(sym, r, h1, etf_df, levels):
     n = 180
     if marks and marks[0] in big.index:   # widen the window so both counted touches are visible
         n = min(320, max(180, len(big) - big.index.get_loc(marks[0]) + 20))
-    what = "red circle = where the break started" if r.get("setup") == "flip" else (
+    if r.get("setup") == "flip": marks = []          # a flip has no EMA touches yet: the dashed line shows the broken swing
+    what = "flip: dashed line = the swing that was broken" if r.get("setup") == "flip" else (
         "red circles = the EMA touches counted" if len(marks) > 1 else "red circle = the EMA touch counted")
     _panel(a1, big, f"{sym} · {r['tf']} (trend) — {what}", levels, n, marks, r["dir"])
-    lv2 = {k: v for k, v in levels.items() if k != "zone"}
+    lv2 = {k: v for k, v in levels.items() if k not in ("zone", "broken")}
     _panel(a2, etf_df, f"{sym} · {r['etf']} (entry)", lv2, 80)
     plt.tight_layout(h_pad=1.0)
     buf = io.BytesIO(); fig.savefig(buf, format="png", dpi=80, facecolor="white"); plt.close(fig)

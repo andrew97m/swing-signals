@@ -192,6 +192,7 @@ def alert(sym, r, demo=False):
     try:
         d = r["dir"]; tp = r["ext"] - 0.1 * r["atr"] * d
         levels = dict(zone=r["ema"], zone_w=0.3 * r["atr"], tp=tp)
+        if r.get("setup") == "flip" and r.get("broken") is not None: levels["broken"] = r["broken"]
         if r.get("trigger"):
             t = r["trigger"]
             levels.update(entry=t["entry"], sl=t["sl"] - 0.15 * r["atr"] * d)
@@ -235,7 +236,7 @@ def save_watch(w):
 
 
 def to_json(sym, r):
-    keep = ("dir", "state", "gap", "ema", "atr", "ext", "prev_pull", "tf", "etf", "daily", "others", "tier", "setup")
+    keep = ("dir", "state", "gap", "ema", "atr", "ext", "prev_pull", "tf", "etf", "daily", "others", "tier", "setup", "broken")
     j = {k: r[k] for k in keep if k in r}
     j["sym"] = sym; j["touch_time"] = str(r["touch_time"]) if r.get("touch_time") is not None else None
     j["pulls"] = [str(p) for p in r["pulls"]]
@@ -385,18 +386,17 @@ def demo():
     send(f"<b>Alert examples</b> ({len(found)} markets from today's charts). Prices are real, but these are not signals.")
     pick = lambda k: found[k % len(found)]
     def fake_entry(sym, r):
-        d = r["dir"]; en = r["ema"] + 0.2 * r["atr"] * d; sl = r["ema"] - 0.8 * r["atr"] * d
-        return dict(entry=float(en), sl=float(sl), time=pd.Timestamp.now(tz="UTC").tz_convert(None).floor("15min"))
-    cases = [("A", "near EMA", False), ("B", "at EMA", False), ("A", "at EMA", True), ("B", "at EMA", True)]
-    for k, (tier, state, entry) in enumerate(cases):
-        sym, r = pick(k); r = dict(r, tier=tier, state=state, trigger=None)
-        if tier == "A": r["setup"] = "continuation"
-        if entry:
-            r["trigger"] = fake_entry(sym, r)
-            if (r["trigger"]["entry"] - r["trigger"]["sl"]) * r["dir"] <= 0: continue
-        alert(sym, r, demo=True)
-    flips = [(s, r) for s, r in found if r.get("setup") == "flip"]
-    if flips: alert(flips[0][0], dict(flips[0][1], state="at EMA", trigger=None), demo=True)
+        h1 = r["_h1"]; d = r["dir"]; last = h1.iloc[-8:]
+        en = float(h1.close.iloc[-1]); ext = float(last.low.min() if d == 1 else last.high.max())
+        return dict(entry=en, sl=ext, time=h1.index[-1] + pd.Timedelta("1h"))
+    # real setups only: no relabelling, so the circles and wording match what the bot really saw
+    # real setups in their real state; one is also shown as an entry with a pretend trigger at the current price
+    for sym, r in found[:3]:
+        alert(sym, dict(r, trigger=None), demo=True)
+    for sym, r in found:
+        t = fake_entry(sym, r); d = r["dir"]; risk = (t["entry"] - (t["sl"] - 0.15 * r["atr"] * d)) * d
+        if risk > 0 and (r["ext"] - 0.1 * r["atr"] * d - t["entry"]) * d / risk >= 1.5:
+            alert(sym, dict(r, state="at EMA", trigger=t), demo=True); break
     rows = [f"{'🟣' if r.get('tier') == 'A' else '🔵'} {s} {r['tf']} {'long' if r['dir'] == 1 else 'short'}{' flip' if r.get('setup') == 'flip' else ''} — {r['state']} ({r['gap']:.1f} ATR)" for s, r in found]
     send("<i>DEMO</i>\nClear trends this morning (" + str(len(found)) + ")\n" + "\n".join(rows))
 
