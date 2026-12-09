@@ -24,9 +24,14 @@
    "at": "2026-12-09T16:08:56+00:00",
    "reply_to": null,
    "text": "Audusd wrong timeframe, look at 4h where touches are more clear"
+  },
+  {
+   "at": "2026-12-09T16:09:54+00:00",
+   "reply_to": null,
+   "text": "Cadjpy is correct on the 4h timeframe, the touches are more clear on 4h, on the 3h the price crosses beyond the ema significantly"
   }
  ],
- "offset": 254652633,
+ "offset": 254652634,
  "taps": {
   "04fd6f5534": {
    "at": "2026-12-09T11:28:43.111066+00:00",
