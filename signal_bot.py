@@ -316,7 +316,7 @@ def build(sym, r, dd):
     grade = "🟣" if r.get("tier") == "A" else "🔵"
 
     why = ("Flip, first pullback after the break" if flip else
-           f"{'2 clean EMA touches' if r.get('tier') == 'A' else '1 clean EMA touch'}")
+           f"{'2 clean EMA touches' if r.get('tier') == 'A' else ('1 EMA touch (daily: within 0.5 ATR counts)' if r['tf'] == '1D' else '1 clean EMA touch')}")
     lines = [f"{grade} <b>{sym} {r['tf']} {side}</b>", f"{why} · daily trend: {daily}"]
     if r.get("others"): lines.append("Also clear on: " + ", ".join(r["others"]))
     if r.get("trigger"):

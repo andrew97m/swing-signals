@@ -207,6 +207,7 @@ def ltf_shift(E, since, d):
     return None
 
 
+DAILY_TOUCH = 0.5   # 🔵 Daily: a wick within 0.5 ATR of the EMA counts as a touch (Andrew, 9 Dec). 🟣 keeps the strict rule.
 FLIP_TFS = ("3H", "4H", "6H")   # flips were pure noise on 1H/2H and 8H/12H in the backtest
 
 
@@ -220,7 +221,8 @@ def analyse_tiers(df, tf, p=P):
     pv, n = piv[-12:], len(df) - 1
     r = analyse_core(e, a, hi, lo, c, pv, leg, n, df.index, p)
     if r: r.update(tier="A", setup="continuation"); return r
-    r = analyse_core(e, a, hi, lo, c, pv, leg, n, df.index, P_WATCH)
+    pw = dict(P_WATCH, touch_above=DAILY_TOUCH) if tf == "1D" else P_WATCH
+    r = analyse_core(e, a, hi, lo, c, pv, leg, n, df.index, pw)
     if r: r.update(tier="W", setup="continuation"); return r
     if tf in FLIP_TFS:
         r = analyse_flip(e, a, hi, lo, c, pv, leg, n, df.index, p)
