@@ -23,6 +23,9 @@ def _panel(ax, df, title, lv, n, marks=None, d=1):
         ax.add_patch(Rectangle((i - 0.31, b0), 0.62, max(b1 - b0, (h[i] - l[i]) * 0.02 + 1e-12), color=col, zorder=3))
     ax.plot(x, e.to_numpy(), color=EMA_C, lw=1.4, zorder=4)
     x0, x1 = len(df) - 0.5, len(df) + max(8, n * 0.15)
+    if lv.get("planned") and lv.get("meet_bars"):
+        # place the planned position where price and the EMA are expected to meet, a few candles ahead
+        shift = min(float(lv["meet_bars"]), n * 0.25); x0 += shift; x1 += shift
     lo, hi = l.min(), h.max()
     if lv.get("entry") is not None:
         en, sl, tp = lv["entry"], lv["sl"], lv["tp"]
