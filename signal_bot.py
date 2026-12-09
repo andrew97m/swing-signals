@@ -71,6 +71,31 @@ def get_m15(sym):
     return twelvedata(sym, "15min", 400)
 
 
+def get_d1(sym):
+    """~400 daily candles for the Daily timeframe. Fetched once a day and kept in cache/ (27 data calls a day)."""
+    path = os.path.join(CACHE_DIR, f"{sym}_D1.csv")
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    try:
+        with open(path) as f: fresh = f.readline().strip() == f"#{today}"
+    except Exception:
+        fresh = False
+    if fresh:
+        return pd.read_csv(path, index_col=0, parse_dates=True, comment="#")
+    d = yahoo(sym, "1d", "2y") if sym == "NAS100" else twelvedata(sym, "1day", 400)
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    with open(path, "w") as f:
+        f.write(f"#{today}\n"); d.to_csv(f)
+    return d
+
+
+def with_daily(sym, h1):
+    try:
+        T.DAILY_HIST[sym] = get_d1(sym); h1.attrs["sym"] = sym
+    except Exception as ex:
+        print("daily history unavailable", sym, ex)    # Daily then uses the ~100 days in the H1 data (usually too few)
+    return h1
+
+
 def closed_only(df, bar):
     """Drop the candle that is still forming."""
     now = pd.Timestamp.now(tz="UTC").tz_convert(None)
@@ -327,6 +352,7 @@ def run(test=False, summary=False):
         try:
             h1 = closed_only(get_h1(sym), pd.Timedelta("1h"))
             if len(h1) < 600: raise RuntimeError(f"only {len(h1)} H1 bars")
+            h1 = with_daily(sym, h1)
             r = T.scan_symbol(h1, None)
             if r is None: continue
             r["_h1"] = h1
@@ -387,7 +413,7 @@ def demo():
     for sym in WATCHLIST:
         if len(found) >= 4: break
         try:
-            h1 = closed_only(get_h1(sym), pd.Timedelta("1h"))
+            h1 = with_daily(sym, closed_only(get_h1(sym), pd.Timedelta("1h")))
             r = T.scan_symbol(h1, None)
             if r: r.update(_h1=h1, daily=daily_trend(h1)); found.append((sym, r))
         except Exception as ex: print("demo skip", sym, ex)

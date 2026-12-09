@@ -5,14 +5,14 @@ Clear trend on a timeframe =
   * the last 2 completed pullbacks each touched the EMA 50 and rejected
     (wick reached the EMA zone, no deep cross, closed back on the trend side), and
   * structure intact: higher highs + higher lows (longs) / lower highs + lower lows (shorts).
-The trend timeframe is whichever of 1H..12H shows this (lowest 1H).
+The trend timeframe is whichever of 1H..12H or Daily shows this (lowest 1H).
 A setup = the current pullback is heading to / at the EMA on that timeframe.
 Trigger = structure shift on the entry timeframe (H1 for 3H+, M15 for 1H/2H).
 """
 import numpy as np
 import pandas as pd
 
-TFS = {"1H": "1h", "2H": "2h", "3H": "3h", "4H": "4h", "6H": "6h", "8H": "8h", "12H": "12h"}
+TFS = {"1H": "1h", "2H": "2h", "3H": "3h", "4H": "4h", "6H": "6h", "8H": "8h", "12H": "12h", "1D": "1D"}
 P = dict(zz_atr=2.0,          # a swing needs a move of this many ATR to count
          touch_above=0.03,    # wick must actually reach the EMA (0.03 ATR ≈ 1 pip allowance for feed differences)
          touch_below=1.0,     # ... and may poke through it by at most this many ATR
@@ -38,8 +38,24 @@ def atr(df, n=14):
     return tr.ewm(alpha=1 / n, adjust=False).mean()
 
 
+DAILY_HIST = {}     # sym -> longer daily history; an H1 frame points to it with h1.attrs["sym"]
+
+
+def daily(df):
+    """Daily candles at UTC midnight; the short Sunday-evening session is folded into Monday."""
+    k = df.index.normalize()
+    k = k.where(df.index.dayofweek != 6, k + pd.Timedelta(days=1))
+    return df.groupby(k).agg({"open": "first", "high": "max", "low": "min", "close": "last"}).dropna()
+
+
 def resample(h1, rule):
     if rule == "1h": return h1
+    if rule == "1D":
+        d = daily(h1)
+        old = DAILY_HIST.get(h1.attrs.get("sym"))   # longer daily history (the live bot only has ~100 days of H1)
+        if old is not None and len(old):
+            old = daily(old); d = pd.concat([old[old.index < d.index[0]], d])
+        return d
     return h1.resample(rule).agg({"open": "first", "high": "max", "low": "min", "close": "last"}).dropna()
 
 
@@ -223,7 +239,7 @@ def scan_symbol(h1, m15=None, p=P):
     order = {"at EMA": 0, "near EMA": 1, "waiting": 2}
     out.sort(key=lambda r: (r["tier"] != "A", order[r["state"]], list(TFS).index(r["tf"])))
     best = out[0]
-    best["etf"] = "H1" if best["tf"] in ("3H", "4H", "6H", "8H", "12H") else "M15"
+    best["etf"] = "M15" if best["tf"] in ("1H", "2H") else "H1"
     best["trigger"] = None
     if best["state"] == "at EMA":
         E = h1 if best["etf"] == "H1" else m15

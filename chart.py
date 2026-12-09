@@ -58,7 +58,8 @@ def _panel(ax, df, title, lv, n, marks=None, d=1):
     ax.set_xlim(-1, x1 + 2); pad = (hi - lo) * 0.06; ax.set_ylim(lo - pad, hi + pad)
     ax.set_facecolor(BG); ax.grid(alpha=0.25, lw=0.5); ax.yaxis.tick_right(); ax.tick_params(labelsize=8, colors="#333")
     idx = df.index + LUSAKA; t = np.linspace(0, len(df) - 1, 5).astype(int)
-    ax.set_xticks(t); ax.set_xticklabels([idx[k].strftime("%d %b %H:%M") for k in t], fontsize=7.5)
+    fmt_t = "%d %b %Y" if len(df) > 1 and (df.index[-1] - df.index[-2]) >= pd.Timedelta("20h") else "%d %b %H:%M"
+    ax.set_xticks(t); ax.set_xticklabels([(df.index[k] if fmt_t.endswith("%Y") else idx[k]).strftime(fmt_t) for k in t], fontsize=7.5)
     ax.text(0.01, 0.97, title, transform=ax.transAxes, fontsize=10, fontweight="bold", va="top", color="#222",
             bbox=dict(facecolor="white", alpha=0.85, edgecolor="none", pad=3))
 
