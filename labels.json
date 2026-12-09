@@ -173,6 +173,15 @@
    "tp": 1.9954148755617107
   }
  },
- "notes": [],
- "offset": 254652612
+ "notes": [
+  {
+   "at": "2026-12-09T07:03:27+00:00",
+   "text": "What are my potential setups for today?"
+  },
+  {
+   "at": "2026-12-09T07:07:36+00:00",
+   "text": "Who am I talking to here"
+  }
+ ],
+ "offset": 254652614
 }
