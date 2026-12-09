@@ -111,8 +111,8 @@ def send(text):
 def buttons(aid, chosen=None):
     t = "Take" + (" ✓" if chosen == "take" else "")
     s = "Skip" + (" ✓" if chosen == "skip" else "")
-    return json.dumps({"inline_keyboard": [[{"text": t, "callback_data": f"T:{aid}"},
-                                            {"text": s, "callback_data": f"S:{aid}"}]]})
+    return json.dumps({"inline_keyboard": [[{"text": t, "callback_data": f"T:{aid}", "style": "success"},
+                                            {"text": s, "callback_data": f"S:{aid}", "style": "danger"}]]})
 
 
 def tg(method, **data):
