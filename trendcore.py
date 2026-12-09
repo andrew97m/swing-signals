@@ -131,6 +131,46 @@ def analyse_core(e, a, hi, lo, c, piv, leg, n, index, p=P):
                 touch_time=index[touch_k] if touch_k is not None else None, last=index[n])
 
 
+# Watch tier: looser continuation for alerts Andrew judges himself (one clean touch, no Round-3 shape filters)
+P_WATCH = dict(P, need=1, pull_close=0.25, max_pull_bars=9999, min_slope=-99, max_ext_step=99)
+
+
+def analyse_flip(e, a, hi, lo, c, piv, leg, n, index, p=P):
+    """Flip: the old trend's last swing is broken, and price makes its FIRST pullback to the EMA in the new direction."""
+    H = [x for x in piv if x[2] == 1]; L = [x for x in piv if x[2] == -1]
+    if leg[2] == 1 and H and leg[1] > H[-1][1]: H = H + [(leg[0], leg[1], 1)]
+    if leg[2] == -1 and L and leg[1] < L[-1][1]: L = L + [(leg[0], leg[1], -1)]
+    for d in (1, -1):
+        X, Y = (H, L) if d == 1 else (L, H)          # X = extremes in the new direction, Y = the swings against it
+        if len(X) < 3 or len(Y) < 2: continue
+        s = lambda v: v * d
+        # old trend: X[-3] -> X[-2] stepped against d; new: X[-1] broke beyond X[-2]
+        if not (s(X[-2][1]) < s(X[-3][1]) and s(X[-1][1]) > s(X[-2][1])): continue
+        ext_i, ext = X[-1][0], X[-1][1]
+        base = [y for y in Y if y[0] < ext_i]
+        if not base: continue
+        b_i, b_v = base[-1][0], base[-1][1]
+        if b_i < X[-2][0]: continue                     # the base low must be the swing between the broken high and the break
+        if any(y[0] > ext_i for y in Y): continue        # only the FIRST pullback after the break
+        # the break must close on the new side of the EMA
+        if not any(s(c[j] - e[j]) > 0.3 * a[j] for j in range(b_i, ext_i + 1)): continue
+        since = lo[ext_i:n + 1] if d == 1 else hi[ext_i:n + 1]
+        leg_ext = since.min() if d == 1 else since.max()
+        if s(leg_ext) < s(b_v): continue                 # pullback went back through the base: failed
+        if s(c[n] - e[n]) < -0.6 * a[n]: continue
+        beyond = (s(e[ext_i + 1:n + 1] - (lo if d == 1 else hi)[ext_i + 1:n + 1])) / a[ext_i + 1:n + 1]
+        if len(beyond) and beyond.max() > p.get("cur_wick", 9): continue
+        touch_k = None
+        for j in range(max(ext_i + 1, n - 4), n + 1):
+            if touched(j, d, lo, hi, c, e, a, p): touch_k = j
+        gap = ((lo[n] - e[n]) if d == 1 else (e[n] - hi[n])) / a[n]
+        state = "at EMA" if touch_k is not None else ("near EMA" if gap <= p["near_atr"] else "waiting")
+        return dict(dir=d, state=state, gap=round(float(gap), 2), ema=float(e[n]), atr=float(a[n]), ext=float(ext),
+                    prev_pull=float(b_v), pulls=[index[b_i]], broken=float(X[-2][1]),
+                    touch_time=index[touch_k] if touch_k is not None else None, last=index[n], setup="flip")
+    return None
+
+
 def ltf_shift(E, since, d):
     """Entry-TF structure shift since the touch: a higher low then a close above the pullback's last swing (long)."""
     seg = E[E.index >= since]
@@ -151,17 +191,37 @@ def ltf_shift(E, since, d):
     return None
 
 
+FLIP_TFS = ("3H", "4H", "6H")   # flips were pure noise on 1H/2H and 8H/12H in the backtest
+
+
+def analyse_tiers(df, tf, p=P):
+    """A-setup (strict, backtested) first; else Watch continuation; else Watch flip."""
+    if len(df) < 120: return None
+    e = ema(df.close).to_numpy(); a = atr(df).to_numpy()
+    hi, lo, c = df.high.to_numpy(), df.low.to_numpy(), df.close.to_numpy()
+    piv, leg = zigzag(hi, lo, a, p["zz_atr"])
+    if len(piv) < 5: return None
+    pv, n = piv[-12:], len(df) - 1
+    r = analyse_core(e, a, hi, lo, c, pv, leg, n, df.index, p)
+    if r: r.update(tier="A", setup="continuation"); return r
+    r = analyse_core(e, a, hi, lo, c, pv, leg, n, df.index, P_WATCH)
+    if r: r.update(tier="W", setup="continuation"); return r
+    if tf in FLIP_TFS:
+        r = analyse_flip(e, a, hi, lo, c, pv, leg, n, df.index, p)
+        if r: r.update(tier="W"); return r
+    return None
+
+
 def scan_symbol(h1, m15=None, p=P):
     out = []
     for tf, rule in TFS.items():
-        df = resample(h1, rule)
-        r = analyse_tf(df, p)
+        r = analyse_tiers(resample(h1, rule), tf, p)
         if r is None: continue
         r["tf"] = tf; out.append(r)
     if not out: return None
-    # pick the timeframe whose pullback is closest to the EMA; on a tie, the lower timeframe
+    # A-setups first; then the pullback closest to the EMA; on a tie, the lower timeframe
     order = {"at EMA": 0, "near EMA": 1, "waiting": 2}
-    out.sort(key=lambda r: (order[r["state"]], list(TFS).index(r["tf"])))
+    out.sort(key=lambda r: (r["tier"] != "A", order[r["state"]], list(TFS).index(r["tf"])))
     best = out[0]
     best["etf"] = "H1" if best["tf"] in ("3H", "4H", "6H", "8H", "12H") else "M15"
     best["trigger"] = None

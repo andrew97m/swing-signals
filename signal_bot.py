@@ -195,7 +195,7 @@ def alert(sym, r):
         aid = hashlib.md5(f"{sym}|{r['tf']}|{r['dir']}|{r['pulls'][-1]}|{level}".encode()).hexdigest()[:10]
         mid = send_photo(chart.make(sym, r, r["_h1"], E, levels), text, aid)
         L = load_labels()
-        L["alerts"][aid] = dict(sym=sym, tf=r["tf"], dir=r["dir"], level=level, msg=mid,
+        L["alerts"][aid] = dict(sym=sym, tf=r["tf"], dir=r["dir"], level=level, msg=mid, tier=r.get("tier"), setup=r.get("setup"),
                                 sent=datetime.now(timezone.utc).isoformat(), ema=r["ema"], atr=r["atr"],
                                 tp=tp, daily=r.get("daily"), pulls=[str(p) for p in r["pulls"]],
                                 entry=levels.get("entry"), sl=levels.get("sl"))
@@ -227,7 +227,7 @@ def save_watch(w):
 
 
 def to_json(sym, r):
-    keep = ("dir", "state", "gap", "ema", "atr", "ext", "prev_pull", "tf", "etf", "daily", "others")
+    keep = ("dir", "state", "gap", "ema", "atr", "ext", "prev_pull", "tf", "etf", "daily", "others", "tier", "setup")
     j = {k: r[k] for k in keep if k in r}
     j["sym"] = sym; j["touch_time"] = str(r["touch_time"]) if r.get("touch_time") is not None else None
     j["pulls"] = [str(p) for p in r["pulls"]]
@@ -254,25 +254,44 @@ def save_state(s):
 
 
 # ----------------------------------------------------------------------------- main scan
+PIP_USD = {"USD": 10.0, "JPY": 6.7, "CHF": 12.5, "CAD": 7.2, "AUD": 6.6, "NZD": 5.8, "GBP": 13.0, "EUR": 11.6}
+
+
+def pip_value_per_lot(sym):
+    """Approximate $ value of one pip/point for 1.00 lot (Exness standard contracts)."""
+    if sym == "XAUUSD": return 10.0      # 100 oz, pip = 0.10
+    if sym == "BTCUSD": return 1.0       # 1 BTC, point = 1.00
+    if sym == "NAS100": return 1.0       # 1 contract, point = 1.00
+    return PIP_USD.get(sym[3:6], 10.0)
+
+
 def build(sym, r, dd):
     d = r["dir"]; side = "LONG" if d == 1 else "SHORT"
     arrow = "🟢" if d == 1 else "🔴"
     daily = "with" if dd == d else ("against" if dd == -d else "flat")
     tp = r["ext"] - 0.1 * r["atr"] * d
-    lines = [f"{arrow} <b>{sym} {r['tf']} {side}</b>",
-             f"Trend: last 2 pullbacks respected the {r['tf']} EMA · daily trend: {daily}"]
+    flip = r.get("setup") == "flip"
+    tier = "⭐ A-SETUP" if r.get("tier") == "A" else ("👀 WATCH · flip" if flip else "👀 WATCH")
+    why = ("Flip: old trend's last swing broken, first pullback to the EMA" if flip else
+           f"Trend: last {'2 pullbacks' if r.get('tier') == 'A' else 'pullback'} respected the {r['tf']} EMA")
+    lines = [f"{arrow} <b>{sym} {r['tf']} {side}</b>", f"{tier} · daily trend: {daily}", why]
+    if r.get("tier") != "A": lines.append("Not a backtested setup on its own: your call.")
     if r.get("others"): lines.append("Also clear on: " + ", ".join(r["others"]))
     if r.get("trigger"):
         t = r["trigger"]; buf = 0.15 * r["atr"]
         sl = t["sl"] - buf * d; entry = t["entry"]
         risk = (entry - sl) * d; R = (tp - entry) * d / risk if risk > 0 else float("nan")
-        lines[0] = "✅ " + lines[0] + " — ENTRY SIGNAL"
+        tp1 = entry + 0.5 * (tp - entry)
+        stop_p = risk / pip(sym); lots100 = 100 / (stop_p * pip_value_per_lot(sym)) if stop_p > 0 else 0
+        lines[0] = "✅ " + lines[0] + " — ENTRY"
         age = (pd.Timestamp.now(tz="UTC").tz_convert(None) - t["time"]).total_seconds() / 3600
         late = f" ({age:.1f}h ago — check price hasn't run)" if age > 1.5 else ""
         lines += [f"{r['etf']} structure shift confirmed at {(t['time'] + LUSAKA):%H:%M} Lusaka{late}",
-                  f"Entry ~{fmt(sym, entry)} · SL {fmt(sym, sl)} ({risk / pip(sym):.0f} pips/pts)",
-                  f"TP {fmt(sym, tp)} (just before the last {'high' if d == 1 else 'low'}) · {R:.1f}R",
-                  "Stop to −0.5R at +1R. Risk 2%."]
+                  f"<b>{'BUY' if d == 1 else 'SELL'}</b> ~{fmt(sym, entry)}  ·  SL {fmt(sym, sl)}  ·  TP {fmt(sym, tp)}  ({R:.1f}R)",
+                  f"Split: half off at {fmt(sym, tp1)}, rest at TP",
+                  f"Stop {stop_p:.0f} pips/pts → about {lots100:.2f} lots per $100 risked (2% of your balance)",
+                  "Stop to −0.5R at +1R.",
+                  "Rules: max 3 open · no new trade while one is losing · stop at −20% drawdown"]
     elif r["state"] == "at EMA":
         lines[0] = "📍 " + lines[0] + " — AT THE EMA"
         lines += [f"Price has touched the EMA zone ({fmt(sym, r['ema'])}).",
@@ -306,6 +325,7 @@ def run(test=False, summary=False):
     sent = 0
     for sym, r in found:
         if r["state"] == "waiting": continue
+        if r.get("tier") != "A" and r["state"] == "near EMA": continue   # Watch tier: only at-EMA and entry alerts
         if r.get("trigger"):
             # only a real entry if it is fresh and there is room to the target
             t = r["trigger"]; d = r["dir"]
@@ -323,7 +343,7 @@ def run(test=False, summary=False):
         state[key] = dict(rank=rank, t=now); sent += 1
 
     if summary or test:
-        rows = [f"{'🟢' if r['dir'] == 1 else '🔴'} {s} {r['tf']} — {r['state']} ({r['gap']:.1f} ATR)" for s, r in found]
+        rows = [f"{'🟢' if r['dir'] == 1 else '🔴'} {'⭐' if r.get('tier') == 'A' else '👀'} {s} {r['tf']}{' flip' if r.get('setup') == 'flip' else ''} — {r['state']} ({r['gap']:.1f} ATR)" for s, r in found]
         head = "🤖 Bot test — working ✅" if test else f"☀️ Clear trends this morning ({len(found)})"
         if test:
             # show one chart so you can see the images work
