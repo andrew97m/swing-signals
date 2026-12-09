@@ -532,6 +532,7 @@
    "tp": 1.9954148755617107
   },
   "f9a45c2c6b": {
+   "answered": "2026-12-09T15:09:01.359472+00:00",
    "atr": 220.32493891116096,
    "daily": -1,
    "dir": -1,
@@ -546,6 +547,7 @@
    "setup": "flip",
    "sl": 27079.23124265453,
    "sym": "NAS100",
+   "take": "skip",
    "tf": "3H",
    "tier": "W",
    "tp": 26395.532493891114
@@ -579,6 +581,10 @@
   {
    "at": "2026-12-09T11:31:59+00:00",
    "text": "Btcusd has no clear trend"
+  },
+  {
+   "at": "2026-12-09T15:09:25+00:00",
+   "text": "Skip nas100 because the swing didn't make a lower low, so it's no longer a downtrend"
   }
  ],
  "offset": 254652618
