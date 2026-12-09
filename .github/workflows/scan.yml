@@ -32,8 +32,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          n=$(gh run list -w listen.yml -R "$GITHUB_REPOSITORY" --json status -q '[.[] | select(.status=="in_progress" or .status=="queued" or .status=="pending" or .status=="waiting")] | length')
-          if [ "$n" = "0" ]; then gh workflow run listen.yml -R "$GITHUB_REPOSITORY" && echo "started listener"; else echo "listener already running"; fi
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/listen.yml/runs?per_page=10" -q '[.workflow_runs[] | select(.status!="completed")] | length')
+          if [ "$n" = "0" ]; then gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/listen.yml/dispatches" -f ref=main && echo "started listener"; else echo "listener already running"; fi
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
