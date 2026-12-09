@@ -19,9 +19,14 @@
    "at": "2026-12-09T15:09:25+00:00",
    "reply_to": null,
    "text": "Skip nas100 because the swing didn't make a lower low, so it's no longer a downtrend"
+  },
+  {
+   "at": "2026-12-09T16:08:56+00:00",
+   "reply_to": null,
+   "text": "Audusd wrong timeframe, look at 4h where touches are more clear"
   }
  ],
- "offset": 254652631,
+ "offset": 254652632,
  "taps": {
   "04fd6f5534": {
    "at": "2026-12-09T11:28:43.111066+00:00",
