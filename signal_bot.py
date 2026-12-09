@@ -279,11 +279,10 @@ def build(sym, r, dd):
     tp = r["ext"] - 0.1 * r["atr"] * d
     flip = r.get("setup") == "flip"
     grade = "🟣" if r.get("tier") == "A" else "🔵"
-    tier = "A-setup" if r.get("tier") == "A" else ("B-setup · flip" if flip else "B-setup")
-    why = ("Flip: old trend's last swing broken, first pullback to the EMA" if flip else
-           f"Trend: last {'2 pullbacks' if r.get('tier') == 'A' else 'pullback'} respected the {r['tf']} EMA")
-    lines = [f"{grade} <b>{sym} {r['tf']} {side}</b>", f"{tier} · daily trend: {daily}", why]
-    if r.get("tier") != "A": lines.append("Not a backtested setup on its own: your call.")
+
+    why = ("Flip, first pullback after the break" if flip else
+           f"{'2 clean EMA touches' if r.get('tier') == 'A' else '1 clean EMA touch'}")
+    lines = [f"{grade} <b>{sym} {r['tf']} {side}</b>", f"{why} · daily trend: {daily}"]
     if r.get("others"): lines.append("Also clear on: " + ", ".join(r["others"]))
     if r.get("trigger"):
         t = r["trigger"]; buf = 0.15 * r["atr"]
