@@ -7,6 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle, Ellipse
 import trendcore as T
+from trendcore import resample, ema, TFS
 
 BG = "#e3e8f0"; UP = "#8a8f97"; DN = "#111418"; EMA_C = "#2f6fdf"
 LUSAKA = pd.Timedelta(hours=2)
@@ -30,6 +31,8 @@ def _panel(ax, df, title, lv, n, marks=None, d=1):
         ax.add_patch(Rectangle((x0, min(en, sl)), x1 - x0, abs(en - sl), color="#e0606a", alpha=al, zorder=1))
         if lv.get("planned"):
             ax.text((x0 + x1) / 2, en, "planned", fontsize=7.5, ha="center", va="bottom", color="#333", zorder=6)
+            if lv.get("ema_now") is not None:
+                ax.plot([len(df) - 1, x0], [lv["ema_now"], en], color=EMA_C, lw=1.2, ls=":", zorder=4)
         ax.hlines(en, x0, x1, color="#333", lw=0.8, zorder=5)
         ax.text(x1 + 0.4, sl, "SL", fontsize=8, va="center", color="#b42318", fontweight="bold")
         lo, hi = min(lo, sl, tp), max(hi, sl, tp)
@@ -55,6 +58,22 @@ def _panel(ax, df, title, lv, n, marks=None, d=1):
     ax.set_xticks(t); ax.set_xticklabels([idx[k].strftime("%d %b %H:%M") for k in t], fontsize=7.5)
     ax.text(0.01, 0.97, title, transform=ax.transAxes, fontsize=10, fontweight="bold", va="top", color="#222",
             bbox=dict(facecolor="white", alpha=0.85, edgecolor="none", pad=3))
+
+
+def meet_point(sym, r, h1=None):
+    """Where price and the EMA are likely to meet: the EMA keeps moving toward price (2/51 of the gap per candle)
+    while the pullback moves toward the EMA at its recent speed. Returns (price level, candles from now)."""
+    big = resample(r["_h1"] if h1 is None else h1, TFS[r["tf"]])
+    e = ema(big.close); c = big.close
+    E, Pc = float(e.iloc[-1]), float(c.iloc[-1]); d = r["dir"]
+    gap = (Pc - E) * d                                   # >0 while price is still away from the EMA on the trend side
+    if gap <= 0: return E, 0
+    speed = float((c.iloc[-4] - c.iloc[-1]) * d / 3)     # how fast the pullback is coming back toward the EMA, per candle
+    if speed <= 0: speed = gap / 8                       # stalled: assume it gets there in about 8 candles
+    a = 2 / 51; t = 0; P, Em = Pc, E
+    while (P - Em) * d > 0 and t < 30:                   # step candle by candle until they meet
+        P -= speed * d; Em += a * (P - Em); t += 1
+    return float(Em), t
 
 
 def make(sym, r, h1, etf_df, levels):
