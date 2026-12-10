@@ -36,7 +36,7 @@
    "text": "Audcad failed to swing lower than previous low, so trend is slowing down"
   }
  ],
- "offset": 254652638,
+ "offset": 254652639,
  "taps": {
   "011367392b": {
    "at": "2026-12-09T16:11:10.576799+00:00",
@@ -76,6 +76,10 @@
   },
   "f371a3a8ea": {
    "at": "2026-12-10T04:44:17.214089+00:00",
+   "take": "skip"
+  },
+  "f71a609e31": {
+   "at": "2026-12-10T05:08:27.230099+00:00",
    "take": "skip"
   },
   "f9a45c2c6b": {
