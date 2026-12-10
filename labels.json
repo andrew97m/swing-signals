@@ -178,6 +178,25 @@
    "tier": "W",
    "tp": 26394.39268605918
   },
+  "1a9ff126c2": {
+   "atr": 0.0017041758349394419,
+   "daily": 1,
+   "dir": 1,
+   "ema": 1.1105565437279,
+   "entry": 1.1105426923398778,
+   "level": "at EMA",
+   "msg": 126,
+   "pulls": [
+    "2026-12-07 14:00:00"
+   ],
+   "sent": "2026-12-10T06:07:33.093294+00:00",
+   "setup": "continuation",
+   "sl": 1.1085828901296975,
+   "sym": "GBPCHF",
+   "tf": "2H",
+   "tier": "W",
+   "tp": 1.117029582416506
+  },
   "2f20c8f3c4": {
    "atr": 0.27511587304157725,
    "daily": 1,
@@ -646,6 +665,25 @@
    "tf": "4H",
    "tier": "W",
    "tp": 0.6610874629904276
+  },
+  "a3e4469e66": {
+   "atr": 0.001911534290712971,
+   "daily": -1,
+   "dir": -1,
+   "ema": 1.2157358021357678,
+   "entry": 1.2157396268886136,
+   "level": "at EMA",
+   "msg": 125,
+   "pulls": [
+    "2026-12-09 22:00:00"
+   ],
+   "sent": "2026-12-10T06:07:32.264179+00:00",
+   "setup": "continuation",
+   "sl": 1.218496730143607,
+   "sym": "AUDNZD",
+   "tf": "1H",
+   "tier": "W",
+   "tp": 1.2121611534290713
   },
   "a58f3f929b": {
    "atr": 337.99132050861334,
@@ -1266,6 +1304,14 @@
   {
    "at": "2026-12-10T05:14:56+00:00",
    "text": "Nas100 is still setting up, wait for a second swing high to the upside to confirm flip, but use the 8h timeframe as touches are more clear there (a clear touch is when 2 or more swings touch the ema and immediately reject in a very small price range)"
+  },
+  {
+   "at": "2026-12-10T05:54:05+00:00",
+   "text": "How come eurusd 1h is not flagged"
+  },
+  {
+   "at": "2026-12-10T05:58:02+00:00",
+   "text": "Gold should be on 4h not 8h"
   }
  ],
  "offset": 254652618
