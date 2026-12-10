@@ -217,6 +217,7 @@
    "tp": 106.5423579277326
   },
   "351e28bb2e": {
+   "answered": "2026-12-10T05:13:35.540551+00:00",
    "atr": 292.4585948063711,
    "daily": -1,
    "dir": 1,
@@ -231,6 +232,7 @@
    "setup": "flip",
    "sl": 26266.131210779044,
    "sym": "NAS100",
+   "take": "skip",
    "tf": "3H",
    "tier": "W",
    "tp": 26994.504140519362
@@ -431,6 +433,7 @@
    "tp": 0.6010538804925668
   },
   "698561129a": {
+   "answered": "2026-12-10T05:01:22.459800+00:00",
    "atr": 0.002279750109830509,
    "daily": -1,
    "dir": 1,
@@ -445,6 +448,7 @@
    "setup": "flip",
    "sl": 0.9374900464409648,
    "sym": "AUDCAD",
+   "take": "take",
    "tf": "3H",
    "tier": "W",
    "tp": 0.9455520249890169
@@ -1111,6 +1115,7 @@
    "tp": 2.4244071596294217
   },
   "f71a609e31": {
+   "answered": "2026-12-10T05:08:27.230099+00:00",
    "atr": 0.0025824476138410837,
    "daily": 1,
    "dir": 1,
@@ -1125,6 +1130,7 @@
    "setup": "continuation",
    "sl": 1.645032632857924,
    "sym": "EURAUD",
+   "take": "skip",
    "tf": "1H",
    "tier": "W",
    "tp": 1.6558817552386158
@@ -1252,6 +1258,14 @@
   {
    "at": "2026-12-10T04:44:31+00:00",
    "text": "Audcad failed to swing lower than previous low, so trend is slowing down"
+  },
+  {
+   "at": "2026-12-10T05:08:38+00:00",
+   "text": "Euraud no clear trend, no clean touches of ema"
+  },
+  {
+   "at": "2026-12-10T05:14:56+00:00",
+   "text": "Nas100 is still setting up, wait for a second swing high to the upside to confirm flip, but use the 8h timeframe as touches are more clear there (a clear touch is when 2 or more swings touch the ema and immediately reject in a very small price range)"
   }
  ],
  "offset": 254652618
