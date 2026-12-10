@@ -1052,6 +1052,7 @@
    "tp": 0.5972820725531395
   },
   "f371a3a8ea": {
+   "answered": "2026-12-10T04:44:17.214089+00:00",
    "atr": 0.002544571010545531,
    "daily": -1,
    "dir": 1,
@@ -1066,6 +1067,7 @@
    "setup": "flip",
    "sl": 0.9368883143484182,
    "sym": "AUDCAD",
+   "take": "skip",
    "tf": "6H",
    "tier": "W",
    "tp": 0.9442755428989454
@@ -1208,6 +1210,10 @@
   {
    "at": "2026-12-09T16:09:54+00:00",
    "text": "Cadjpy is correct on the 4h timeframe, the touches are more clear on 4h, on the 3h the price crosses beyond the ema significantly"
+  },
+  {
+   "at": "2026-12-10T04:44:31+00:00",
+   "text": "Audcad failed to swing lower than previous low, so trend is slowing down"
   }
  ],
  "offset": 254652618
