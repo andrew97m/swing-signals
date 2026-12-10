@@ -1,53 +1,7 @@
 {
  "day": "2026-12-10",
- "calls": 955,
- "items": [
-  {
-   "dir": 1,
-   "state": "at EMA",
-   "gap": 0.24,
-   "ema": 1.5524126009515393,
-   "atr": 0.0018890235225652336,
-   "ext": 1.55873,
-   "prev_pull": 1.54646,
-   "tf": "1H",
-   "etf": "M15",
-   "daily": -1,
-   "others": [
-    "6H",
-    "12H",
-    "4H",
-    "1D"
-   ],
-   "tier": "W",
-   "setup": "continuation",
-   "sym": "EURCAD",
-   "touch_time": "2026-12-10 15:00:00",
-   "pulls": [
-    "2026-12-09 06:00:00"
-   ]
-  },
-  {
-   "dir": -1,
-   "state": "at EMA",
-   "gap": -0.39,
-   "ema": 0.8343711493088516,
-   "atr": 0.0007663147025483445,
-   "ext": 0.83288,
-   "prev_pull": 0.83472,
-   "tf": "1H",
-   "etf": "M15",
-   "daily": -1,
-   "others": [],
-   "tier": "W",
-   "setup": "continuation",
-   "sym": "EURGBP",
-   "touch_time": "2026-12-10 18:00:00",
-   "pulls": [
-    "2026-12-10 12:00:00"
-   ]
-  }
- ],
+ "calls": 986,
+ "items": [],
  "last_quick": 1796931932.0818264,
- "last_full": 1796929236.5069788
+ "last_full": 1796932839.315401
 }
