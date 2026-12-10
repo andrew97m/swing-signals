@@ -31,7 +31,7 @@
    "text": "Cadjpy is correct on the 4h timeframe, the touches are more clear on 4h, on the 3h the price crosses beyond the ema significantly"
   }
  ],
- "offset": 254652635,
+ "offset": 254652636,
  "taps": {
   "011367392b": {
    "at": "2026-12-09T16:11:10.576799+00:00",
@@ -64,6 +64,10 @@
   "d64d3f26c0": {
    "at": "2026-12-09T16:09:19.222842+00:00",
    "take": "take"
+  },
+  "f371a3a8ea": {
+   "at": "2026-12-10T04:44:17.214089+00:00",
+   "take": "skip"
   },
   "f9a45c2c6b": {
    "at": "2026-12-09T15:09:01.359472+00:00",
