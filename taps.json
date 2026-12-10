@@ -49,9 +49,14 @@
    "at": "2026-12-10T05:54:05+00:00",
    "reply_to": null,
    "text": "How come eurusd 1h is not flagged"
+  },
+  {
+   "at": "2026-12-10T05:58:02+00:00",
+   "reply_to": null,
+   "text": "Gold should be on 4h not 8h"
   }
  ],
- "offset": 254652643,
+ "offset": 254652644,
  "taps": {
   "011367392b": {
    "at": "2026-12-09T16:11:10.576799+00:00",
