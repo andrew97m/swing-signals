@@ -59,9 +59,14 @@
    "at": "2026-12-10T06:19:59+00:00",
    "reply_to": null,
    "text": "Audnzd no clear trend on 1h"
+  },
+  {
+   "at": "2026-12-10T14:36:01+00:00",
+   "reply_to": null,
+   "text": "Gbpcad take but on 4h not 6h"
   }
  ],
- "offset": 254652654,
+ "offset": 254652655,
  "taps": {
   "011367392b": {
    "at": "2026-12-09T16:11:10.576799+00:00",
