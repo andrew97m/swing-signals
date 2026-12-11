@@ -245,8 +245,6 @@ def alert(sym, r, demo=False):
         png = chart.make(sym, r, r["_h1"], E, levels)
     except Exception as ex:
         print("chart failed", sym, ex); png = None
-    if not png and (r.get("trigger") or r["state"] == "at EMA"):     # no chart = no banner: say the stage in text
-        text = text.replace("</b>", "</b>\n<b>" + ("ENTRY" if r.get("trigger") else "AT THE EMA") + "</b>", 1)
     mid = send_photo(png, text, aid) if png else send(text, aid)
     if demo: return
     try:
@@ -332,9 +330,8 @@ def build(sym, r, dd):
     elif r["tf"] == "1D": why = "1 EMA touch (within 0.5 ATR)"
     else: why = "1 clean EMA touch"
 
-    # entry / at-EMA stages are shown as a coloured banner on the chart (Andrew, 11 Dec); heading stays in the text
-    head = f"{grade} <b>{sym} {r['tf']} · {side}</b>"
-    if not r.get("trigger") and r["state"] != "at EMA": head += "\n<b>HEADING TO EMA</b>"
+    stage = "🟢 <b>ENTRY</b>" if r.get("trigger") else ("<b>AT THE EMA</b>" if r["state"] == "at EMA" else "<b>HEADING TO EMA</b>")
+    head = f"{grade} <b>{sym} {r['tf']} · {side}</b>\n{stage}"
 
     info = [f"Trend: {why}", f"Daily: {daily}"]
     if r.get("tier") != "A" and r.get("clarity") is not None: info.append(f"Clarity: {r['clarity'] * 100:.0f}%")
