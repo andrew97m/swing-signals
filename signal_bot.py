@@ -243,6 +243,8 @@ def alert(sym, r, demo=False):
         png = chart.make(sym, r, r["_h1"], E, levels)
     except Exception as ex:
         print("chart failed", sym, ex); png = None
+    if not png and (r.get("trigger") or r["state"] == "at EMA"):     # no chart = no banner: say the stage in text
+        text = text.replace("</b>", "</b>\n<b>" + ("ENTRY" if r.get("trigger") else "AT THE EMA") + "</b>", 1)
     mid = send_photo(png, text, aid) if png else send(text, aid)
     if demo: return
     try:
@@ -328,10 +330,9 @@ def build(sym, r, dd):
     elif r["tf"] == "1D": why = "1 EMA touch (within 0.5 ATR)"
     else: why = "1 clean EMA touch"
 
-    if r.get("trigger"): stage = "ENTRY"
-    elif r["state"] == "at EMA": stage = "AT THE EMA"
-    else: stage = "HEADING TO EMA"
-    head = f"{'🟢 ' if r.get('trigger') else ''}{grade} <b>{sym} {r['tf']} · {side}</b>\n<b>{stage}</b>"
+    # entry / at-EMA stages are shown as a coloured banner on the chart (Andrew, 11 Dec); heading stays in the text
+    head = f"{grade} <b>{sym} {r['tf']} · {side}</b>"
+    if not r.get("trigger") and r["state"] != "at EMA": head += "\n<b>HEADING TO EMA</b>"
 
     info = [f"Trend: {why}", f"Daily: {daily}"]
     if r.get("tier") != "A" and r.get("clarity") is not None: info.append(f"Clarity: {r['clarity'] * 100:.0f}%")
@@ -341,13 +342,13 @@ def build(sym, r, dd):
     if r.get("trigger"):
         t = r["trigger"]
         age = (pd.Timestamp.now(tz="UTC").tz_convert(None) - t["time"]).total_seconds() / 3600
-        late = f"\n⚠️ {age:.1f}h ago, check price hasn't run" if age > 1.5 else ""
-        plan = [f"{r['etf']} shift confirmed at {(t['time'] + LUSAKA):%H:%M}{late}"]
+        plan = [f"{r['etf']} shift confirmed at {(t['time'] + LUSAKA):%H:%M}"]
+        if age > 1.5: plan.append(f"⚠️ {age:.1f}h ago, check price hasn't run")
     elif r["state"] == "at EMA":
         plan = [f"EMA: {fmt(sym, r['ema'])}", f"Next: wait for {r['etf']} shift"]
     else:
         plan = [f"EMA: {fmt(sym, r['ema'])} ({r['gap']:.1f} ATR away)", f"Next: wait for {r['etf']} shift"]
-    return head + "\n\n" + "\n".join(info) + "\n\n" + "\n".join(plan)
+    return head + "\n\n" + "\n".join("• " + x for x in info) + "\n\n" + "\n".join("• " + x for x in plan)
 
 
 def run(test=False, summary=False):
