@@ -318,41 +318,45 @@ def pip_value_per_lot(sym):
 
 
 def build(sym, r, dd):
+    """Alert text. Short labelled lines so it reads at a glance on the phone (Andrew, 11 Dec)."""
     d = r["dir"]; side = "LONG" if d == 1 else "SHORT"
     daily = "with" if dd == d else ("against" if dd == -d else "flat")
     tp = r["ext"] - 0.1 * r["atr"] * d
     flip = r.get("setup") == "flip"
     grade = icon(r)
+    if flip: why = "flip, 1st pullback after the break"
+    elif r.get("tier") == "A": why = "2 clean EMA touches"
+    elif r["tf"] == "1D": why = "1 EMA touch (within 0.5 ATR)"
+    else: why = "1 clean EMA touch"
 
-    why = ("Flip, first pullback after the break" if flip else
-           f"{'2 clean EMA touches' if r.get('tier') == 'A' else ('1 EMA touch (daily: within 0.5 ATR counts)' if r['tf'] == '1D' else '1 clean EMA touch')}")
-    clar = f" · clarity {r['clarity'] * 100:.0f}%" if r.get("tier") != "A" and r.get("clarity") is not None else ""
-    lines = [f"{grade} <b>{sym} {r['tf']} {side}</b>", f"{why} · daily trend: {daily}{clar}"]
-    if r.get("others"): lines.append("Also clear on: " + ", ".join(r["others"]))
+    if r.get("trigger"): stage = "ENTRY"
+    elif r["state"] == "at EMA": stage = "AT THE EMA"
+    else: stage = "HEADING TO EMA"
+    head = f"{'🟢 ' if r.get('trigger') else ''}{grade} <b>{sym} {r['tf']} · {side}</b>\n<b>{stage}</b>"
+
+    info = [f"Trend: {why}", f"Daily: {daily}"]
+    if r.get("tier") != "A" and r.get("clarity") is not None: info.append(f"Clarity: {r['clarity'] * 100:.0f}%")
+    if r.get("others"): info.append("Also on: " + ", ".join(r["others"]))
+
     if r.get("trigger"):
         t = r["trigger"]; buf = 0.15 * r["atr"]
         sl = t["sl"] - buf * d; entry = t["entry"]
         risk = (entry - sl) * d; R = (tp - entry) * d / risk if risk > 0 else float("nan")
         tp1 = entry + 0.5 * (tp - entry)
         stop_p = risk / pip(sym); lots100 = 100 / (stop_p * pip_value_per_lot(sym)) if stop_p > 0 else 0
-        lines[0] = "🟢 " + lines[0] + " — ENTRY"
         age = (pd.Timestamp.now(tz="UTC").tz_convert(None) - t["time"]).total_seconds() / 3600
-        late = f" ({age:.1f}h ago — check price hasn't run)" if age > 1.5 else ""
-        lines += [f"{r['etf']} structure shift confirmed at {(t['time'] + LUSAKA):%H:%M} Lusaka{late}",
-                  f"<b>{'BUY' if d == 1 else 'SELL'}</b> ~{fmt(sym, entry)}  ·  SL {fmt(sym, sl)}  ·  TP {fmt(sym, tp)}  ({R:.1f}R)",
-                  f"Split: half off at {fmt(sym, tp1)}, rest at TP",
-                  f"Stop {stop_p:.0f} pips/pts → about {lots100:.2f} lots per $100 risked (2% of your balance)",
-                  "Stop to −0.5R at +1R.",
-                  "Rules: max 3 open · no new trade while one is losing · stop at −20% drawdown"]
+        late = f"\n⚠️ {age:.1f}h ago, check price hasn't run" if age > 1.5 else ""
+        plan = [f"<b>{'BUY' if d == 1 else 'SELL'} {fmt(sym, entry)}</b>",
+                f"SL {fmt(sym, sl)}  ·  TP {fmt(sym, tp)}  ·  {R:.1f}R",
+                f"Half off: {fmt(sym, tp1)}",
+                f"Size: {lots100:.2f} lots per $100 ({stop_p:.0f} pips)",
+                f"{r['etf']} shift at {(t['time'] + LUSAKA):%H:%M}{late}",
+                "<i>Stop to −0.5R at +1R · max 3 open · no new trade while one is losing</i>"]
     elif r["state"] == "at EMA":
-        lines[0] = lines[0] + " — AT THE EMA"
-        lines += [f"Price has touched the EMA zone ({fmt(sym, r['ema'])}).",
-                  f"Wait for a {r['etf']} structure shift. Target ~{fmt(sym, tp)}."]
+        plan = [f"EMA: {fmt(sym, r['ema'])}", f"Target: {fmt(sym, tp)}", f"Next: wait for {r['etf']} shift"]
     else:
-        lines[0] = lines[0] + " — HEADING TO THE EMA"
-        lines += [f"EMA zone {fmt(sym, r['ema'])} ({r['gap']:.1f} ATR away).",
-                  f"Then wait for a {r['etf']} shift. Target ~{fmt(sym, tp)}."]
-    return "\n".join(lines)
+        plan = [f"EMA: {fmt(sym, r['ema'])} ({r['gap']:.1f} ATR away)", f"Target: {fmt(sym, tp)}", f"Next: wait for {r['etf']} shift"]
+    return head + "\n\n" + "\n".join(info) + "\n\n" + "\n".join(plan)
 
 
 def run(test=False, summary=False):
