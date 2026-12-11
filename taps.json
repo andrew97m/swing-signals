@@ -74,9 +74,14 @@
    "at": "2026-12-11T03:52:02+00:00",
    "reply_to": null,
    "text": "Audchf. Not clear yet"
+  },
+  {
+   "at": "2026-12-11T03:52:29+00:00",
+   "reply_to": null,
+   "text": "Eurgpb very choppy, not clear"
   }
  ],
- "offset": 254652660,
+ "offset": 254652661,
  "taps": {
   "011367392b": {
    "at": "2026-12-09T16:11:10.576799+00:00",
