@@ -14,6 +14,7 @@ import pandas as pd
 import requests
 import trendcore as T
 import chart
+import clarity
 
 FOREX = ["AUDCAD", "AUDCHF", "AUDJPY", "AUDNZD", "AUDUSD", "CADCHF", "CADJPY", "CHFJPY", "EURAUD", "EURCAD",
          "EURCHF", "EURGBP", "EURJPY", "EURNZD", "EURUSD", "GBPAUD", "GBPCAD", "GBPCHF", "GBPJPY", "GBPNZD",
@@ -241,7 +242,7 @@ def alert(sym, r, demo=False):
         L["alerts"][aid] = dict(sym=sym, tf=r["tf"], dir=r["dir"], level=level, msg=mid, tier=r.get("tier"), setup=r.get("setup"),
                                 sent=datetime.now(timezone.utc).isoformat(), ema=r["ema"], atr=r["atr"],
                                 tp=tp, daily=r.get("daily"), pulls=[str(p) for p in r["pulls"]],
-                                entry=levels.get("entry"), sl=levels.get("sl"))
+                                entry=levels.get("entry"), sl=levels.get("sl"), clarity=r.get("clarity"))
         save_labels(L)
     except Exception as ex:
         print("saving alert failed", sym, ex)
@@ -317,7 +318,8 @@ def build(sym, r, dd):
 
     why = ("Flip, first pullback after the break" if flip else
            f"{'2 clean EMA touches' if r.get('tier') == 'A' else ('1 EMA touch (daily: within 0.5 ATR counts)' if r['tf'] == '1D' else '1 clean EMA touch')}")
-    lines = [f"{grade} <b>{sym} {r['tf']} {side}</b>", f"{why} · daily trend: {daily}"]
+    clar = f" · clarity {r['clarity'] * 100:.0f}%" if r.get("tier") != "A" and r.get("clarity") is not None else ""
+    lines = [f"{grade} <b>{sym} {r['tf']} {side}</b>", f"{why} · daily trend: {daily}{clar}"]
     if r.get("others"): lines.append("Also clear on: " + ", ".join(r["others"]))
     if r.get("trigger"):
         t = r["trigger"]; buf = 0.15 * r["atr"]
@@ -355,6 +357,8 @@ def run(test=False, summary=False):
             h1 = with_daily(sym, h1)
             r = T.scan_symbol(h1, None)
             if r is None: continue
+            if not clarity.passes(r, T.resample(h1, T.TFS[r["tf"]])):
+                print(f"unclear, skipped: {sym} {r['tf']} (clarity {r['clarity']:.2f})"); continue
             r["_h1"] = h1
             if r["state"] == "at EMA" and r["etf"] == "M15":
                 m15 = closed_only(get_m15(sym), pd.Timedelta("15min"))
