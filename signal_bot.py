@@ -320,8 +320,7 @@ def pip_value_per_lot(sym):
 def build(sym, r, dd):
     """Alert text. Short labelled lines so it reads at a glance on the phone (Andrew, 11 Dec)."""
     d = r["dir"]; side = "LONG" if d == 1 else "SHORT"
-    daily = "with" if dd == d else ("against" if dd == -d else "flat")
-    tp = r["ext"] - 0.1 * r["atr"] * d
+    daily = "with trend" if dd == d else ("against trend" if dd == -d else "flat")
     flip = r.get("setup") == "flip"
     grade = icon(r)
     if flip: why = "flip, 1st pullback after the break"
@@ -338,24 +337,16 @@ def build(sym, r, dd):
     if r.get("tier") != "A" and r.get("clarity") is not None: info.append(f"Clarity: {r['clarity'] * 100:.0f}%")
     if r.get("others"): info.append("Also on: " + ", ".join(r["others"]))
 
+    # levels and trade management are left to Andrew's chart / position tool (11 Dec)
     if r.get("trigger"):
-        t = r["trigger"]; buf = 0.15 * r["atr"]
-        sl = t["sl"] - buf * d; entry = t["entry"]
-        risk = (entry - sl) * d; R = (tp - entry) * d / risk if risk > 0 else float("nan")
-        tp1 = entry + 0.5 * (tp - entry)
-        stop_p = risk / pip(sym); lots100 = 100 / (stop_p * pip_value_per_lot(sym)) if stop_p > 0 else 0
+        t = r["trigger"]
         age = (pd.Timestamp.now(tz="UTC").tz_convert(None) - t["time"]).total_seconds() / 3600
         late = f"\n⚠️ {age:.1f}h ago, check price hasn't run" if age > 1.5 else ""
-        plan = [f"<b>{'BUY' if d == 1 else 'SELL'} {fmt(sym, entry)}</b>",
-                f"SL {fmt(sym, sl)}  ·  TP {fmt(sym, tp)}  ·  {R:.1f}R",
-                f"Half off: {fmt(sym, tp1)}",
-                f"Size: {lots100:.2f} lots per $100 ({stop_p:.0f} pips)",
-                f"{r['etf']} shift at {(t['time'] + LUSAKA):%H:%M}{late}",
-                "<i>Stop to −0.5R at +1R · max 3 open · no new trade while one is losing</i>"]
+        plan = [f"{r['etf']} shift confirmed at {(t['time'] + LUSAKA):%H:%M}{late}"]
     elif r["state"] == "at EMA":
-        plan = [f"EMA: {fmt(sym, r['ema'])}", f"Target: {fmt(sym, tp)}", f"Next: wait for {r['etf']} shift"]
+        plan = [f"EMA: {fmt(sym, r['ema'])}", f"Next: wait for {r['etf']} shift"]
     else:
-        plan = [f"EMA: {fmt(sym, r['ema'])} ({r['gap']:.1f} ATR away)", f"Target: {fmt(sym, tp)}", f"Next: wait for {r['etf']} shift"]
+        plan = [f"EMA: {fmt(sym, r['ema'])} ({r['gap']:.1f} ATR away)", f"Next: wait for {r['etf']} shift"]
     return head + "\n\n" + "\n".join(info) + "\n\n" + "\n".join(plan)
 
 
