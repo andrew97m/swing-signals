@@ -80,6 +80,10 @@ def meet_point(sym, r, h1=None):
     return float(Em), t
 
 
+BANNER_AT = "top"   # stage banner position: "top" or "bottom"
+BANNER_SCALE = 1.0  # 1 = thin strip; ~2.9 = the original big banner
+
+
 def make(sym, r, h1, etf_df, levels):
     big = T.resample(h1, T.TFS[r["tf"]])
     # heads-ups (heading / at the EMA): only the trend chart
@@ -105,10 +109,13 @@ def make(sym, r, h1, etf_df, levels):
     elif r.get("state") == "at EMA": banner = (f"AT THE EMA · {side}", "#f5c518", "#222222")   # yellow
     else: banner = None
     if banner:   # Telegram text can't be coloured, so the stage goes on the chart as a banner
-        h = 0.026 if two else 0.042                      # banner height as a share of the figure (thin strip)
-        fig.subplots_adjust(top=1 - h - (0.02 if two else 0.032))
+        h = (0.026 if two else 0.042) * BANNER_SCALE    # banner height as a share of the figure
+        at_bottom = BANNER_AT == "bottom"
+        if at_bottom: fig.subplots_adjust(bottom=fig.subplotpars.bottom + h + (0.012 if two else 0.02))
+        else: fig.subplots_adjust(top=1 - h - (0.02 if two else 0.032))
+        y0 = 0 if at_bottom else 1 - h
         from matplotlib.patches import Rectangle
-        fig.patches.append(Rectangle((0, 1 - h), 1, h, transform=fig.transFigure, color=banner[1], zorder=0))
-        fig.text(0.5, 1 - h / 2, banner[0], ha="center", va="center", fontsize=13, fontweight="bold", color=banner[2])
+        fig.patches.append(Rectangle((0, y0), 1, h, transform=fig.transFigure, color=banner[1], zorder=0))
+        fig.text(0.5, y0 + h / 2, banner[0], ha="center", va="center", fontsize=13 * BANNER_SCALE ** 0.85, fontweight="bold", color=banner[2])
     buf = io.BytesIO(); fig.savefig(buf, format="png", dpi=80, facecolor="white"); plt.close(fig)
     return buf.getvalue()
