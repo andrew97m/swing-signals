@@ -409,7 +409,8 @@ def run(test=False, summary=False):
     w = load_watch(); os.makedirs(CACHE_DIR, exist_ok=True)
     watch = [(s, r) for s, r in found if r["state"] == "at EMA" and r["etf"] == "M15"][:MAX_WATCH]
     w["items"] = [to_json(s, r) for s, r in watch]
-    for f in os.listdir(CACHE_DIR): os.remove(os.path.join(CACHE_DIR, f))
+    for f in os.listdir(CACHE_DIR):
+        if f.endswith("_H1.csv"): os.remove(os.path.join(CACHE_DIR, f))     # keep the daily (D1) cache
     for s, r in watch: r["_h1"].tail(1500).to_csv(os.path.join(CACHE_DIR, f"{s}_H1.csv"))
     save_watch(w)
     save_state(state)
@@ -473,7 +474,32 @@ def quick():
     print(f"quick: watched {len(w['items'])}, entries sent {sent}")
 
 
+def check(syms):
+    """Print what the bot sees on every timeframe for the given markets (workflow mode 'check:SYM,SYM')."""
+    for sym in syms:
+        try:
+            h1 = with_daily(sym, closed_only(get_h1(sym), pd.Timedelta("1h")))
+        except Exception as ex:
+            print(f"== {sym}: data error {ex}"); continue
+        print(f"== {sym}  last H1 close {h1.index[-1]:%d %b %H:%M} UTC  price {h1.close.iloc[-1]:.5g}")
+        for tf, rule in T.TFS.items():
+            df = T.resample(h1, rule)
+            r = T.analyse_tiers(df, tf)
+            if r:
+                clar = clarity.score(clarity.features(df, tf, r["dir"]))
+                tag = f"{'🟣' if r['tier'] == 'A' else '🔵'}{' flip' if r.get('setup') == 'flip' else ''} {r['state']} gap {r['gap']:+.2f}"
+                tag += f" clarity {clar:.2f}" if clar is not None else ""
+                if r["tier"] != "A" and clar is not None and clar < clarity._M["threshold"]: tag += " (BLOCKED by clarity)"
+            else:
+                tag = "no setup"
+            print(f"  {tf:>3}: {tag} — {T.explain(df, tf)}")
+        r = T.scan_symbol(h1, None)
+        print(f"  bot picks: {r['tf'] + ' ' + ('🟣' if r['tier'] == 'A' else '🔵') if r else 'nothing'}")
+
+
 if __name__ == "__main__":
+    if "--check" in sys.argv:
+        check(sys.argv[sys.argv.index("--check") + 1].split(",")); sys.exit()
     if "--auto" in sys.argv:
         # one outside timer every 15 minutes: decide here what this run should do (Lusaka time)
         lt = datetime.now(timezone.utc) + timedelta(hours=2)

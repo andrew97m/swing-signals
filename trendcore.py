@@ -262,3 +262,29 @@ def scan_symbol(h1, m15=None, p=P):
         if E is not None: best["trigger"] = ltf_shift(E, best["touch_time"], best["dir"])
     best["others"] = [r["tf"] for r in out[1:]]
     return best
+
+
+def explain(df, tf, p=None):
+    """Plain-language reason why a timeframe is / isn't a setup (for the 'check' mode). Mirrors analyse_core."""
+    p = p or (dict(P_WATCH, touch_above=DAILY_TOUCH) if tf == "1D" else P_WATCH)
+    if len(df) < 120: return "too few candles"
+    e = ema(df.close).to_numpy(); a = atr(df).to_numpy()
+    hi, lo, c = df.high.to_numpy(), df.low.to_numpy(), df.close.to_numpy()
+    piv, leg = zigzag(hi, lo, a, p["zz_atr"]); piv = piv[-12:]; n = len(df) - 1; ix = df.index
+    H = [x for x in piv if x[2] == 1]; L = [x for x in piv if x[2] == -1]
+    if len(H) < 2 or len(L) < 2: return "not enough swings"
+    if leg[2] == 1 and leg[1] > H[-1][1]: H = H + [(leg[0], leg[1], 1)]
+    if leg[2] == -1 and leg[1] < L[-1][1]: L = L + [(leg[0], leg[1], -1)]
+    if H[-1][1] > H[-2][1] and L[-1][1] > L[-2][1]: d = 1
+    elif H[-1][1] < H[-2][1] and L[-1][1] < L[-2][1]: d = -1
+    else: return f"no structure: last highs {H[-2][1]:.5g}->{H[-1][1]:.5g}, lows {L[-2][1]:.5g}->{L[-1][1]:.5g}"
+    X, Y = (H, L) if d == 1 else (L, H); side = "up" if d == 1 else "down"
+    ext_i = X[-1][0]
+    done = [y for y in Y if y[0] < ext_i][-3:]
+    def gap(j): return (((lo[j] - e[j]) if d == 1 else (e[j] - hi[j])) / a[j])
+    pulls = ", ".join(f"{ix[j]:%d %b %H:%M} {gap(j):+.2f} ATR{' ✓' if touched(j, d, lo, hi, c, e, a, p) else ''}" for j, _, _ in done)
+    s = f"{side}trend; last pullbacks vs EMA: {pulls}; last extreme {ix[ext_i]:%d %b %H:%M} {X[-1][1]:.5g}"
+    if any(y[0] > ext_i for y in Y): s += " | BLOCK: a pullback already finished with no new extreme since"
+    elif not turned(hi, lo, c, ext_i, n, d): s += " | BLOCK: price hasn't turned from the extreme yet"
+    s += f" | now {gap(n):+.2f} ATR from EMA"
+    return s
