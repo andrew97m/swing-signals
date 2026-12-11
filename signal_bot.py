@@ -72,6 +72,13 @@ def get_m15(sym):
     return twelvedata(sym, "15min", 400)
 
 
+RESEND = "--resend" in sys.argv     # one-off: send current setups again, ignoring what was already sent
+
+
+def icon(r):
+    return {"A": "🟣", "C": "🟡"}.get(r.get("tier"), "🔵")
+
+
 def get_d1(sym):
     """~400 daily candles for the Daily timeframe. Fetched once a day and kept in cache/ (27 data calls a day)."""
     path = os.path.join(CACHE_DIR, f"{sym}_D1.csv")
@@ -212,6 +219,7 @@ def alert(sym, r, demo=False):
     """Send the alert with a chart; fall back to text if the chart fails."""
     text = build(sym, r, r["daily"])
     if demo: text = "<i>DEMO, not a live signal</i>\n" + text
+    if RESEND: text = "<i>Re-sent with the new 🔵/🟡 split</i>\n" + text
     level = "entry" if r.get("trigger") else r["state"]
     aid = hashlib.md5(f"{sym}|{r['tf']}|{r['dir']}|{r['pulls'][-1]}|{level}".encode()).hexdigest()[:10]
     if demo: aid = "demo" + aid[:6]
@@ -314,7 +322,7 @@ def build(sym, r, dd):
     daily = "with" if dd == d else ("against" if dd == -d else "flat")
     tp = r["ext"] - 0.1 * r["atr"] * d
     flip = r.get("setup") == "flip"
-    grade = "🟣" if r.get("tier") == "A" else "🔵"
+    grade = icon(r)
 
     why = ("Flip, first pullback after the break" if flip else
            f"{'2 clean EMA touches' if r.get('tier') == 'A' else ('1 EMA touch (daily: within 0.5 ATR counts)' if r['tf'] == '1D' else '1 clean EMA touch')}")
@@ -382,19 +390,22 @@ def run(test=False, summary=False):
                 print(f"skip entry {sym} {r['tf']}: R={R:.1f} age={age_h:.1f}h")
                 r["trigger"] = None
         level = "entry" if r.get("trigger") else r["state"]
+        if r.get("tier") == "C" and level == "near EMA": continue     # 🟡 only alerts at the EMA or on entry
         key = f"{sym}|{r['tf']}|{r['dir']}|{r['pulls'][-1]}"     # one setup = one pullback
         rank = {"near EMA": 1, "at EMA": 2, "entry": 3}[level]
-        if state.get(key, {}).get("rank", 0) >= rank: continue    # already told you
+        if not RESEND and state.get(key, {}).get("rank", 0) >= rank: continue    # already told you
         alert(sym, r)
-        state[key] = dict(rank=rank, t=now); sent += 1
+        if not RESEND: state[key] = dict(rank=rank, t=now)
+        sent += 1
 
     if summary or test:
-        fmt = lambda s, r: f"{'🟣' if r.get('tier') == 'A' else '🔵'} {s} {r['tf']} {'long' if r['dir'] == 1 else 'short'}{' flip' if r.get('setup') == 'flip' else ''} — {r['state']} ({r['gap']:.1f} ATR)"
+        fmt = lambda s, r: f"{icon(r)} {s} {r['tf']} {'long' if r['dir'] == 1 else 'short'}{' flip' if r.get('setup') == 'flip' else ''} — {r['state']} ({r['gap']:.1f} ATR)"
         strict = [(s, r) for s, r in found if r.get("tier") == "A"]
         loose = [(s, r) for s, r in found if r.get("tier") != "A"]
         rows = [fmt(s, r) for s, r in (found if test else strict)]
         if not test and loose:
-            rows.append(f"\n🔵 {len(loose)} looser setups are also being watched. These only alert when price reaches the EMA.")
+            nb = sum(1 for _, r in loose if r.get("tier") != "C"); nc = len(loose) - nb
+            rows.append(f"\n🔵 {nb} and 🟡 {nc} looser setups are also being watched. They alert when price reaches the EMA.")
         head = "Bot test — working" if test else f"Clear trends this morning ({len(strict)})"
         if test:
             # show one chart so you can see the images work
@@ -442,7 +453,7 @@ def demo():
         t = fake_entry(sym, r); d = r["dir"]; risk = (t["entry"] - (t["sl"] - 0.15 * r["atr"] * d)) * d
         if risk > 0 and (r["ext"] - 0.1 * r["atr"] * d - t["entry"]) * d / risk >= 1.5:
             alert(sym, dict(r, state="at EMA", trigger=t), demo=True); break
-    rows = [f"{'🟣' if r.get('tier') == 'A' else '🔵'} {s} {r['tf']} {'long' if r['dir'] == 1 else 'short'}{' flip' if r.get('setup') == 'flip' else ''} — {r['state']} ({r['gap']:.1f} ATR)" for s, r in found]
+    rows = [f"{icon(r)} {s} {r['tf']} {'long' if r['dir'] == 1 else 'short'}{' flip' if r.get('setup') == 'flip' else ''} — {r['state']} ({r['gap']:.1f} ATR)" for s, r in found]
     send("<i>DEMO</i>\nClear trends this morning (" + str(len(found)) + ")\n" + "\n".join(rows))
 
 
@@ -489,14 +500,16 @@ def check(syms):
             r = T.analyse_tiers(df, tf)
             if r:
                 clar = clarity.score(clarity.features(df, tf, r["dir"]))
-                tag = f"{'🟣' if r['tier'] == 'A' else '🔵'}{' flip' if r.get('setup') == 'flip' else ''} {r['state']} gap {r['gap']:+.2f}"
+                if r["tier"] != "A" and clar is not None and clar < clarity._M.get("threshold_b", 0.5): r["tier"] = "C"
+                tag = f"{icon(r)}{' flip' if r.get('setup') == 'flip' else ''} {r['state']} gap {r['gap']:+.2f}"
                 tag += f" clarity {clar:.2f}" if clar is not None else ""
                 if r["tier"] != "A" and clar is not None and clar < clarity._M["threshold"]: tag += " (BLOCKED by clarity)"
             else:
                 tag = "no setup"
             print(f"  {tf:>3}: {tag} — {T.explain(df, tf)}")
         r = T.scan_symbol(h1, None)
-        print(f"  bot picks: {r['tf'] + ' ' + ('🟣' if r['tier'] == 'A' else '🔵') if r else 'nothing'}")
+        if r: clarity.passes(r, T.resample(h1, T.TFS[r["tf"]]))
+        print(f"  bot picks: {r['tf'] + ' ' + icon(r) if r else 'nothing'}")
 
 
 if __name__ == "__main__":
@@ -522,7 +535,7 @@ if __name__ == "__main__":
     w = load_watch(); now_ts = time.time()
     slot = "last_quick" if "--quick" in sys.argv else "last_full"
     gap = 8 * 60 if slot == "last_quick" else 40 * 60
-    if "--test" in sys.argv or "--collect" in sys.argv or "--demo" in sys.argv: slot = None
+    if "--test" in sys.argv or "--collect" in sys.argv or "--demo" in sys.argv or RESEND: slot = None
     if slot and now_ts - w.get(slot, 0) < gap:
         print(f"skipped: another {slot[5:]} run {int((now_ts - w[slot]) / 60)} min ago"); sys.exit()
     if slot: w[slot] = now_ts; CALLS[0] = 0; save_watch(w)

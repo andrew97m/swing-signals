@@ -101,5 +101,6 @@
  ],
  "intercept": -0.6286643741186211,
  "threshold": 0.139,
- "note": "Logistic model of Andrew's Take/Skip (review round 3, 100 trades, CV AUC ~0.73). Blue (W) alerts need score >= threshold (median of backtest blue setups)."
+ "note": "Logistic model of Andrew's Take/Skip (review round 3, 100 trades, CV AUC ~0.73). Blue (W) alerts need score >= threshold (median of backtest blue setups). Scores >= threshold_b stay blue (tier B); between threshold and threshold_b they become yellow (tier C).",
+ "threshold_b": 0.5
 }

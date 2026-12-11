@@ -49,7 +49,10 @@ def score(f):
 
 
 def passes(r, df):
-    """Purple (A) setups always pass. Blue ones need a clarity score at or above the threshold."""
+    """🟣 A always passes. Others: below threshold dropped, below threshold_b -> 🟡 tier C, else 🔵 tier B."""
     s = score(features(df, r["tf"], r["dir"]))
     r["clarity"] = s
-    return r.get("tier") == "A" or s is None or s >= _M["threshold"]
+    if r.get("tier") == "A" or s is None: return True
+    if s < _M["threshold"]: return False
+    if s < _M.get("threshold_b", 0.5): r["tier"] = "C"       # 🟡 tier C: weaker blue setups (Andrew, 11 Dec)
+    return True
