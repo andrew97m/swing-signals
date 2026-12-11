@@ -51,6 +51,8 @@ jobs:
             python signal_bot.py --test
           elif [ "$MODE" = "resend" ]; then
             python signal_bot.py --resend
+          elif [[ "$MODE" == resend:* ]]; then
+            python signal_bot.py --resend "${MODE#resend:}"
           elif [[ "$MODE" == check:* ]]; then
             python signal_bot.py --check "${MODE#check:}"
           elif [ "$MODE" = "demo" ]; then

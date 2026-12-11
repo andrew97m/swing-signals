@@ -73,6 +73,8 @@ def get_m15(sym):
 
 
 RESEND = "--resend" in sys.argv     # one-off: send current setups again, ignoring what was already sent
+if RESEND and sys.argv.index("--resend") + 1 < len(sys.argv) and not sys.argv[sys.argv.index("--resend") + 1].startswith("--"):
+    WATCHLIST = [x for x in WATCHLIST if x in sys.argv[sys.argv.index("--resend") + 1].split(",")]   # resend:SYM,SYM
 
 
 def icon(r):
