@@ -105,10 +105,10 @@ def make(sym, r, h1, etf_df, levels):
     elif r.get("state") == "at EMA": banner = (f"AT THE EMA · {side}", "#f5c518", "#222222")   # yellow
     else: banner = None
     if banner:   # Telegram text can't be coloured, so the stage goes on the chart as a banner
-        h = 0.04 if two else 0.065                       # banner height as a share of the figure (thin strip)
-        fig.subplots_adjust(top=1 - h - (0.025 if two else 0.04))
+        h = 0.026 if two else 0.042                      # banner height as a share of the figure (thin strip)
+        fig.subplots_adjust(top=1 - h - (0.02 if two else 0.032))
         from matplotlib.patches import Rectangle
         fig.patches.append(Rectangle((0, 1 - h), 1, h, transform=fig.transFigure, color=banner[1], zorder=0))
-        fig.text(0.5, 1 - h / 2, banner[0], ha="center", va="center", fontsize=19, fontweight="bold", color=banner[2])
+        fig.text(0.5, 1 - h / 2, banner[0], ha="center", va="center", fontsize=13, fontweight="bold", color=banner[2])
     buf = io.BytesIO(); fig.savefig(buf, format="png", dpi=80, facecolor="white"); plt.close(fig)
     return buf.getvalue()
