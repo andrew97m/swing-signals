@@ -42,11 +42,40 @@ FRESH_BARS = 2      # closed candles after a swing extreme before it counts as m
 
 
 def turned(hi, lo, c, ext_i, n, d):
-    """The pullback has started (Andrew, 11 Dec): at least FRESH_BARS closed candles after the extreme,
-    and a close past the extreme candle in the pullback direction."""
-    if n - ext_i < FRESH_BARS: return False
-    if d == 1: return (c[ext_i + 1:n + 1] < lo[ext_i]).any()    # uptrend: a close below the swing-high candle's low
-    return (c[ext_i + 1:n + 1] > hi[ext_i]).any()               # downtrend: a close above the swing-low candle's high
+    """The pullback has started (Andrew, 11 Dec): a closed candle after the swing extreme closes back past
+    the extreme candle's body (e.g. a bullish engulfing after the swing low). Open is approximated by the prior close."""
+    if n - ext_i < 1 or ext_i < 1: return False
+    if d == 1: return (c[ext_i + 1:n + 1] < min(c[ext_i], c[ext_i - 1])).any()
+    return (c[ext_i + 1:n + 1] > max(c[ext_i], c[ext_i - 1])).any()
+
+
+def major_structure(piv, leg, lo, hi, c, e, a, p):
+    """Trend from MAJOR swings (Andrew, 11 Dec): trend extremes are the swings that make a new high (low);
+    the pullback between two of them is the deepest opposite swing in between. Small swings inside a pullback
+    don't break the trend. Returns (d, extremes, pullbacks) for the direction with the most recent new extreme."""
+    best = None
+    for d in (1, -1):
+        X = [x for x in piv if x[2] == d]; Y = [x for x in piv if x[2] == -d]
+        if leg[2] == d and X and (leg[1] - X[-1][1]) * d > 0: X = X + [(leg[0], leg[1], d)]
+        if len(X) < 2 or len(Y) < 1: continue
+        T = [X[0]]
+        for x in X[1:]:
+            if (x[1] - T[-1][1]) * d > 0: T.append(x)
+        pulls = []
+        for (i0, _, _), (i1, _, _) in zip(T, T[1:]):
+            seg = [y for y in Y if i0 < y[0] < i1]
+            if not seg: continue
+            y = min(seg, key=lambda v: v[1] * d)            # deepest pullback swing between two new extremes
+            # the touch may be on another candle of that pullback: use the pivot if it touched, else the first touching candle
+            tj = y[0] if (touched(y[0], d, lo, hi, c, e, a, p) or not p.get("seg_touch", False)) else next(
+                (j for j in range(i0 + 1, i1) if touched(j, d, lo, hi, c, e, a, p)), y[0])
+            pulls.append((tj, y[1], -d))
+        if len(pulls) < 1: continue
+        if any((b[1] - a_[1]) * d <= 0 for a_, b in zip(pulls, pulls[1:])): continue   # HL (uptrend) / LH (downtrend)
+        if best is None or T[-1][0] > best[1][-1][0]: best = (d, T, pulls)
+    return best
+
+
 DAILY_HIST = {}     # sym -> longer daily history; an H1 frame points to it with h1.attrs["sym"]
 
 
@@ -106,18 +135,24 @@ def analyse_tf(df, p=P):
 
 def analyse_core(e, a, hi, lo, c, piv, leg, n, index, p=P):
     """The trend test at bar n, given the swing pivots confirmed by then (shared by the bot and the backtest)."""
-    H = [x for x in piv if x[2] == 1]; L = [x for x in piv if x[2] == -1]
-    if len(H) < 2 or len(L) < 2: return None
-    # running leg counts as the newest extreme if it already went beyond the last one
-    if leg[2] == 1 and leg[1] > H[-1][1]: H = H + [(leg[0], leg[1], 1)]
-    if leg[2] == -1 and leg[1] < L[-1][1]: L = L + [(leg[0], leg[1], -1)]
-    if H[-1][1] > H[-2][1] and L[-1][1] > L[-2][1]: d = 1
-    elif H[-1][1] < H[-2][1] and L[-1][1] < L[-2][1]: d = -1
-    else: return None
-    ext_list, pull_list = (H, L) if d == 1 else (L, H)
-    # completed pullbacks = pullback pivots that come before the latest extreme
-    last_ext_i = ext_list[-1][0]
-    done = [x for x in pull_list if x[0] < last_ext_i]
+    major = p.get("struct", "major") == "major"
+    if major:
+        ms = major_structure(piv, leg, lo, hi, c, e, a, p)
+        if ms is None: return None
+        d, ext_list, done = ms; pull_list = done
+    else:
+        H = [x for x in piv if x[2] == 1]; L = [x for x in piv if x[2] == -1]
+        if len(H) < 2 or len(L) < 2: return None
+        # running leg counts as the newest extreme if it already went beyond the last one
+        if leg[2] == 1 and leg[1] > H[-1][1]: H = H + [(leg[0], leg[1], 1)]
+        if leg[2] == -1 and leg[1] < L[-1][1]: L = L + [(leg[0], leg[1], -1)]
+        if H[-1][1] > H[-2][1] and L[-1][1] > L[-2][1]: d = 1
+        elif H[-1][1] < H[-2][1] and L[-1][1] < L[-2][1]: d = -1
+        else: return None
+        ext_list, pull_list = (H, L) if d == 1 else (L, H)
+        # completed pullbacks = pullback pivots that come before the latest extreme
+        last_ext_i = ext_list[-1][0]
+        done = [x for x in pull_list if x[0] < last_ext_i]
     need = int(p["need"])
     if len(done) < need: return None
     pulls = done[-need:]
@@ -133,7 +168,7 @@ def analyse_core(e, a, hi, lo, c, piv, leg, n, index, p=P):
     ext_i, ext = ext_list[-1][0], ext_list[-1][1]
     # Andrew (11 Dec): only once a NEW swing extreme has formed and price is already pulling back from it
     if p.get("fresh_ext", True):
-        if any(x[0] > ext_i for x in pull_list): return None      # a pullback already finished with no new extreme since
+        if not major and any(x[0] > ext_i for x in pull_list): return None   # (old swings) a pullback already finished
         if not turned(hi, lo, c, ext_i, n, d): return None           # price must have started turning from it
     since = lo[ext_i:n + 1] if d == 1 else hi[ext_i:n + 1]
     leg_ext = since.min() if d == 1 else since.max()
@@ -161,7 +196,7 @@ def analyse_core(e, a, hi, lo, c, piv, leg, n, index, p=P):
 
 
 # Watch tier: looser continuation for alerts Andrew judges himself (one clean touch, no Round-3 shape filters)
-P_WATCH = dict(P, need=1, pull_close=0.25, max_pull_bars=9999, min_slope=-99, max_ext_step=99)
+P_WATCH = dict(P, need=1, pull_close=0.25, max_pull_bars=9999, min_slope=-99, max_ext_step=99, seg_touch=True)
 
 
 def analyse_flip(e, a, hi, lo, c, piv, leg, n, index, p=P):
@@ -271,20 +306,12 @@ def explain(df, tf, p=None):
     e = ema(df.close).to_numpy(); a = atr(df).to_numpy()
     hi, lo, c = df.high.to_numpy(), df.low.to_numpy(), df.close.to_numpy()
     piv, leg = zigzag(hi, lo, a, p["zz_atr"]); piv = piv[-12:]; n = len(df) - 1; ix = df.index
-    H = [x for x in piv if x[2] == 1]; L = [x for x in piv if x[2] == -1]
-    if len(H) < 2 or len(L) < 2: return "not enough swings"
-    if leg[2] == 1 and leg[1] > H[-1][1]: H = H + [(leg[0], leg[1], 1)]
-    if leg[2] == -1 and leg[1] < L[-1][1]: L = L + [(leg[0], leg[1], -1)]
-    if H[-1][1] > H[-2][1] and L[-1][1] > L[-2][1]: d = 1
-    elif H[-1][1] < H[-2][1] and L[-1][1] < L[-2][1]: d = -1
-    else: return f"no structure: last highs {H[-2][1]:.5g}->{H[-1][1]:.5g}, lows {L[-2][1]:.5g}->{L[-1][1]:.5g}"
-    X, Y = (H, L) if d == 1 else (L, H); side = "up" if d == 1 else "down"
-    ext_i = X[-1][0]
-    done = [y for y in Y if y[0] < ext_i][-3:]
+    ms = major_structure(piv, leg, lo, hi, c, e, a, p)
+    if ms is None: return "no trend structure (no run of new highs with higher lows, or new lows with lower highs)"
+    d, T_, pulls = ms; side = "up" if d == 1 else "down"; ext_i = T_[-1][0]
     def gap(j): return (((lo[j] - e[j]) if d == 1 else (e[j] - hi[j])) / a[j])
-    pulls = ", ".join(f"{ix[j]:%d %b %H:%M} {gap(j):+.2f} ATR{' ✓' if touched(j, d, lo, hi, c, e, a, p) else ''}" for j, _, _ in done)
-    s = f"{side}trend; last pullbacks vs EMA: {pulls}; last extreme {ix[ext_i]:%d %b %H:%M} {X[-1][1]:.5g}"
-    if any(y[0] > ext_i for y in Y): s += " | BLOCK: a pullback already finished with no new extreme since"
-    elif not turned(hi, lo, c, ext_i, n, d): s += " | BLOCK: price hasn't turned from the extreme yet"
+    pp = ", ".join(f"{ix[j]:%d %b %H:%M} {gap(j):+.2f} ATR{' ✓' if touched(j, d, lo, hi, c, e, a, p) else ''}" for j, _, _ in pulls[-3:])
+    s = f"{side}trend; pullbacks vs EMA: {pp}; last extreme {ix[ext_i]:%d %b %H:%M} {T_[-1][1]:.5g}"
+    if not turned(hi, lo, c, ext_i, n, d): s += " | BLOCK: price hasn't turned from the extreme yet"
     s += f" | now {gap(n):+.2f} ATR from EMA"
     return s
