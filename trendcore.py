@@ -39,6 +39,14 @@ def atr(df, n=14):
 
 
 FRESH_BARS = 2      # closed candles after a swing extreme before it counts as made
+
+
+def turned(hi, lo, c, ext_i, n, d):
+    """The pullback has started (Andrew, 11 Dec): at least FRESH_BARS closed candles after the extreme,
+    and a close past the extreme candle in the pullback direction."""
+    if n - ext_i < FRESH_BARS: return False
+    if d == 1: return (c[ext_i + 1:n + 1] < lo[ext_i]).any()    # uptrend: a close below the swing-high candle's low
+    return (c[ext_i + 1:n + 1] > hi[ext_i]).any()               # downtrend: a close above the swing-low candle's high
 DAILY_HIST = {}     # sym -> longer daily history; an H1 frame points to it with h1.attrs["sym"]
 
 
@@ -126,7 +134,7 @@ def analyse_core(e, a, hi, lo, c, piv, leg, n, index, p=P):
     # Andrew (11 Dec): only once a NEW swing extreme has formed and price is already pulling back from it
     if p.get("fresh_ext", True):
         if any(x[0] > ext_i for x in pull_list): return None      # a pullback already finished with no new extreme since
-        if n - ext_i < FRESH_BARS: return None                     # the extreme needs closed candles after it
+        if not turned(hi, lo, c, ext_i, n, d): return None           # price must have started turning from it
     since = lo[ext_i:n + 1] if d == 1 else hi[ext_i:n + 1]
     leg_ext = since.min() if d == 1 else since.max()
     # broken: current pullback went through the last pullback extreme, or closed well past the EMA
@@ -173,7 +181,7 @@ def analyse_flip(e, a, hi, lo, c, piv, leg, n, index, p=P):
         b_i, b_v = base[-1][0], base[-1][1]
         if b_i < X[-2][0]: continue                     # the base low must be the swing between the broken high and the break
         if any(y[0] > ext_i for y in Y): continue        # only the FIRST pullback after the break
-        if p.get("fresh_ext", True) and n - ext_i < FRESH_BARS: continue
+        if p.get("fresh_ext", True) and not turned(hi, lo, c, ext_i, n, d): continue
         # the break must close on the new side of the EMA
         if not any(s(c[j] - e[j]) > 0.3 * a[j] for j in range(b_i, ext_i + 1)): continue
         since = lo[ext_i:n + 1] if d == 1 else hi[ext_i:n + 1]
