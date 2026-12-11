@@ -52,8 +52,10 @@ def turned(hi, lo, c, ext_i, n, d):
 def major_structure(piv, leg, lo, hi, c, e, a, p):
     """Trend from MAJOR swings (Andrew, 11 Dec): trend extremes are the swings that make a new high (low);
     the pullback between two of them is the deepest opposite swing in between. Small swings inside a pullback
-    don't break the trend. Returns (d, extremes, pullbacks) for the direction with the most recent new extreme."""
-    best = None
+    don't break the trend. Returns (d, extremes, pullbacks) for the direction with the most recent new extreme.
+    First pass: every pullback in the window must be a higher low / lower high. Only if neither direction passes,
+    a trend that restarted after an older break (new extreme, then a higher low) is accepted (USDJPY 2H, 11 Dec)."""
+    cand = {}
     for d in (1, -1):
         X = [x for x in piv if x[2] == d]; Y = [x for x in piv if x[2] == -d]
         if leg[2] == d and X and (leg[1] - X[-1][1]) * d > 0: X = X + [(leg[0], leg[1], d)]
@@ -66,14 +68,22 @@ def major_structure(piv, leg, lo, hi, c, e, a, p):
             seg = [y for y in Y if i0 < y[0] < i1]
             if not seg: continue
             y = min(seg, key=lambda v: v[1] * d)            # deepest pullback swing between two new extremes
-            # the touch may be on another candle of that pullback: use the pivot if it touched, else the first touching candle
-            tj = y[0] if (touched(y[0], d, lo, hi, c, e, a, p) or not p.get("seg_touch", False)) else next(
-                (j for j in range(i0 + 1, i1) if touched(j, d, lo, hi, c, e, a, p)), y[0])
+            tj = y[0]
+            if p.get("seg_touch", False) and not touched(y[0], d, lo, hi, c, e, a, p):
+                tc = [j for j in range(i0 + 1, i1) if touched(j, d, lo, hi, c, e, a, p)]
+                if tc: tj = min(tc, key=lambda j: abs(j - y[0]))     # the touching candle nearest the swing
             pulls.append((tj, y[1], -d))
-        if len(pulls) < 1: continue
-        if any((b[1] - a_[1]) * d <= 0 for a_, b in zip(pulls, pulls[1:])): continue   # HL (uptrend) / LH (downtrend)
-        if best is None or T[-1][0] > best[1][-1][0]: best = (d, T, pulls)
-    return best
+        if pulls: cand[d] = (T, pulls)
+    def pick(strict):
+        best = None
+        for d, (T, pulls) in cand.items():
+            k = len(pulls) - 1
+            while k > 0 and (pulls[k][1] - pulls[k - 1][1]) * d > 0: k -= 1
+            if strict and k > 0: continue
+            if best is None or T[-1][0] > best[1][-1][0]: best = (d, T, pulls[k:])
+        return best
+    m = p.get("ms_mode", "fallback")
+    return pick(True) if m == "strict" else (pick(False) if m == "loose" else (pick(True) or pick(False)))
 
 
 DAILY_HIST = {}     # sym -> longer daily history; an H1 frame points to it with h1.attrs["sym"]
@@ -135,7 +145,7 @@ def analyse_tf(df, p=P):
 
 def analyse_core(e, a, hi, lo, c, piv, leg, n, index, p=P):
     """The trend test at bar n, given the swing pivots confirmed by then (shared by the bot and the backtest)."""
-    major = p.get("struct", "major") == "major"
+    major = p.get("struct", "old") == "major"
     if major:
         ms = major_structure(piv, leg, lo, hi, c, e, a, p)
         if ms is None: return None
@@ -196,7 +206,7 @@ def analyse_core(e, a, hi, lo, c, piv, leg, n, index, p=P):
 
 
 # Watch tier: looser continuation for alerts Andrew judges himself (one clean touch, no Round-3 shape filters)
-P_WATCH = dict(P, need=1, pull_close=0.25, max_pull_bars=9999, min_slope=-99, max_ext_step=99, seg_touch=True)
+P_WATCH = dict(P, need=1, pull_close=0.25, max_pull_bars=9999, min_slope=-99, max_ext_step=99, struct="major", seg_touch=True, ms_mode="loose")
 
 
 def analyse_flip(e, a, hi, lo, c, piv, leg, n, index, p=P):
@@ -288,7 +298,7 @@ def scan_symbol(h1, m15=None, p=P):
     if not out: return None
     # A-setups first; then the pullback closest to the EMA; on a tie, the lower timeframe
     order = {"at EMA": 0, "near EMA": 1, "waiting": 2}
-    out.sort(key=lambda r: (r["tier"] != "A", order[r["state"]], list(TFS).index(r["tf"])))
+    out.sort(key=lambda r: (r["tier"] != "A", order[r["state"]], -list(TFS).index(r["tf"])))   # bigger timeframe wins (Andrew, 11 Dec)
     best = out[0]
     best["etf"] = "M15" if best["tf"] in ("1H", "2H") else "H1"
     best["trigger"] = None
