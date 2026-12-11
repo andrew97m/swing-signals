@@ -385,8 +385,13 @@ def run(test=False, summary=False):
         state[key] = dict(rank=rank, t=now); sent += 1
 
     if summary or test:
-        rows = [f"{'🟣' if r.get('tier') == 'A' else '🔵'} {s} {r['tf']} {'long' if r['dir'] == 1 else 'short'}{' flip' if r.get('setup') == 'flip' else ''} — {r['state']} ({r['gap']:.1f} ATR)" for s, r in found]
-        head = "Bot test — working" if test else f"Clear trends this morning ({len(found)})"
+        fmt = lambda s, r: f"{'🟣' if r.get('tier') == 'A' else '🔵'} {s} {r['tf']} {'long' if r['dir'] == 1 else 'short'}{' flip' if r.get('setup') == 'flip' else ''} — {r['state']} ({r['gap']:.1f} ATR)"
+        strict = [(s, r) for s, r in found if r.get("tier") == "A"]
+        loose = [(s, r) for s, r in found if r.get("tier") != "A"]
+        rows = [fmt(s, r) for s, r in (found if test else strict)]
+        if not test and loose:
+            rows.append(f"\n🔵 {len(loose)} looser setups are also being watched. These only alert when price reaches the EMA.")
+        head = "Bot test — working" if test else f"Clear trends this morning ({len(strict)})"
         if test:
             # show one chart so you can see the images work
             live = [(s, r) for s, r in found if r["state"] != "waiting"] or found
@@ -394,7 +399,7 @@ def run(test=False, summary=False):
                 s, r = sorted(live, key=lambda x: abs(x[1]["gap"]))[0]
                 try: alert(s, r)
                 except Exception as ex: send(f"Chart test failed: {ex}")
-        send(head + "\n" + ("\n".join(rows) if rows else "No clear trends right now.")
+        send(head + "\n" + ("\n".join(rows) if (rows and (test or strict)) else "No clear trends right now." + ("\n" + rows[-1] if rows else ""))
              + (f"\n\nData errors: {len(errors)}\n" + "\n".join(errors[:5]) if errors else ""))
     # markets at the EMA with an M15 trigger get re-checked every 15 minutes
     w = load_watch(); os.makedirs(CACHE_DIR, exist_ok=True)
