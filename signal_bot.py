@@ -482,6 +482,8 @@ def check(syms):
         except Exception as ex:
             print(f"== {sym}: data error {ex}"); continue
         print(f"== {sym}  last H1 close {h1.index[-1]:%d %b %H:%M} UTC  price {h1.close.iloc[-1]:.5g}")
+        os.makedirs(os.path.join(HERE, "check"), exist_ok=True)
+        h1.to_csv(os.path.join(HERE, "check", f"{sym}_H1.csv"))
         for tf, rule in T.TFS.items():
             df = T.resample(h1, rule)
             r = T.analyse_tiers(df, tf)
