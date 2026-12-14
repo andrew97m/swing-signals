@@ -217,14 +217,8 @@ def collect():
     print(f"merged {n} taps/notes from taps.json")
 
 
-def alert(sym, r, demo=False):
-    """Send the alert with a chart; fall back to text if the chart fails."""
-    text = build(sym, r, r["daily"])
-    if demo: text = "<i>DEMO, not a live signal</i>\n" + text
-    if RESEND: text = "<i>Re-sent with the new 🔵/🟡 split</i>\n" + text
-    level = "entry" if r.get("trigger") else r["state"]
-    aid = hashlib.md5(f"{sym}|{r['tf']}|{r['dir']}|{r['pulls'][-1]}|{level}".encode()).hexdigest()[:10]
-    if demo: aid = "demo" + aid[:6]
+def make_png(sym, r):
+    """Chart for a setup, with the planned position box. Returns (png or None, levels, tp)."""
     d = r["dir"]; tp = r["ext"] - 0.1 * r["atr"] * d; levels = {}
     try:
         levels = dict(zone=r["ema"], zone_w=0.3 * r["atr"], tp=tp)
@@ -245,6 +239,18 @@ def alert(sym, r, demo=False):
         png = chart.make(sym, r, r["_h1"], E, levels)
     except Exception as ex:
         print("chart failed", sym, ex); png = None
+    return png, levels, tp
+
+
+def alert(sym, r, demo=False):
+    """Send the alert with a chart; fall back to text if the chart fails."""
+    text = build(sym, r, r["daily"])
+    if demo: text = "<i>DEMO, not a live signal</i>\n" + text
+    if RESEND: text = "<i>Re-sent with the new 🔵/🟡 split</i>\n" + text
+    level = "entry" if r.get("trigger") else r["state"]
+    aid = hashlib.md5(f"{sym}|{r['tf']}|{r['dir']}|{r['pulls'][-1]}|{level}".encode()).hexdigest()[:10]
+    if demo: aid = "demo" + aid[:6]
+    png, levels, tp = make_png(sym, r)
     mid = send_photo(png, text, aid) if png else send(text, aid)
     if demo: return
     try:
@@ -411,6 +417,14 @@ def run(test=False, summary=False):
                 except Exception as ex: send(f"Chart test failed: {ex}")
         send(head + "\n" + ("\n".join(rows) if (rows and (test or strict)) else "No clear trends right now." + ("\n" + rows[-1] if rows else ""))
              + (f"\n\nData errors: {len(errors)}\n" + "\n".join(errors[:5]) if errors else ""))
+        if not test:
+            # one chart per 🟣 setup in the summary (14 Dec, Andrew's request); no buttons, not logged as an alert
+            for sym, r in strict:
+                try:
+                    png, _, _ = make_png(sym, r)
+                    cap = "<i>Morning summary chart</i>\n" + build(sym, r, r["daily"])
+                    if png: send_photo(png, cap)
+                except Exception as ex: print("summary chart failed", sym, ex)
     # markets at the EMA with an M15 trigger get re-checked every 15 minutes
     w = load_watch(); os.makedirs(CACHE_DIR, exist_ok=True)
     watch = [(s, r) for s, r in found if r["state"] == "at EMA" and r["etf"] == "M15"][:MAX_WATCH]
