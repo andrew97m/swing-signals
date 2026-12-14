@@ -79,9 +79,14 @@
    "at": "2026-12-11T03:52:29+00:00",
    "reply_to": null,
    "text": "Eurgpb very choppy, not clear"
+  },
+  {
+   "at": "2026-12-14T05:44:56+00:00",
+   "reply_to": null,
+   "text": "Audnzd 1h not clean, 4h is the correct timeframe"
   }
  ],
- "offset": 254652684,
+ "offset": 254652685,
  "taps": {
   "011367392b": {
    "at": "2026-12-09T16:11:10.576799+00:00",
