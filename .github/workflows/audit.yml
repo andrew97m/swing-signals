@@ -1,0 +1,25 @@
+name: Tier A audit (one-off)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Replay tier A rules on past data
+        env:
+          TWELVEDATA_KEY: ${{ secrets.TWELVEDATA_KEY }}
+          DRY_RUN: "1"
+        run: python audit.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audit
+          path: audit_setups.csv
