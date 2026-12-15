@@ -701,6 +701,7 @@
    "tp": 112.03522241256042
   },
   "4886111420": {
+   "answered": "2026-12-15T10:08:12.214582+00:00",
    "atr": 0.0006444412229633378,
    "clarity": 0.8032153841159728,
    "daily": 1,
@@ -716,6 +717,7 @@
    "setup": "continuation",
    "sl": 0.5996985319075452,
    "sym": "CADCHF",
+   "take": "skip",
    "tf": "1H",
    "tier": "W",
    "tp": 0.6018755558777037
@@ -2552,6 +2554,7 @@
    "tp": 0.6552673512981186
   },
   "dda1a3d585": {
+   "answered": "2026-12-15T10:09:34.691621+00:00",
    "atr": 0.0026708043322737707,
    "clarity": 0.8116401095486373,
    "daily": 1,
@@ -2567,6 +2570,7 @@
    "setup": "continuation",
    "sl": 1.984554962335794,
    "sym": "GBPAUD",
+   "take": "skip",
    "tf": "1H",
    "tier": "W",
    "tp": 1.9937029195667726
@@ -3270,6 +3274,10 @@
   {
    "at": "2026-12-15T06:06:25+00:00",
    "text": "Gbpnzd not clean too much consolidation of price, not trending"
+  },
+  {
+   "at": "2026-12-15T10:09:52+00:00",
+   "text": "GPbaud should be 2h timeframe, more clear"
   }
  ],
  "offset": 254652618
