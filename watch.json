@@ -1,52 +1,7 @@
 {
  "day": "2026-12-15",
- "calls": 440,
- "items": [
-  {
-   "dir": -1,
-   "state": "at EMA",
-   "gap": -0.63,
-   "ema": 112.3477360465252,
-   "atr": 0.17021318120456236,
-   "ext": 112.02417,
-   "prev_pull": 112.58884,
-   "tf": "2H",
-   "etf": "M15",
-   "daily": 1,
-   "others": [],
-   "tier": "C",
-   "setup": "continuation",
-   "sym": "CADJPY",
-   "touch_time": "2026-12-15 12:00:00",
-   "pulls": [
-    "2026-12-14 10:00:00"
-   ]
-  },
-  {
-   "dir": -1,
-   "state": "at EMA",
-   "gap": -0.07,
-   "ema": 173.99632997980135,
-   "atr": 0.16315524063054485,
-   "ext": 173.54274,
-   "prev_pull": 174.86753,
-   "tf": "1H",
-   "etf": "M15",
-   "daily": -1,
-   "others": [
-    "1D",
-    "6H",
-    "4H"
-   ],
-   "tier": "W",
-   "setup": "continuation",
-   "sym": "EURJPY",
-   "touch_time": "2026-12-15 13:00:00",
-   "pulls": [
-    "2026-12-11 11:00:00"
-   ]
-  }
- ],
+ "calls": 466,
+ "items": [],
  "last_quick": 1797345925.6540976,
- "last_full": 1797343241.0263364
+ "last_full": 1797346838.1140456
 }
