@@ -3019,6 +3019,7 @@
    "tp": 0.8671694123096632
   },
   "f2bb1c47e8": {
+   "answered": "2026-12-15T15:26:50.951291+00:00",
    "atr": 0.4752964335933012,
    "clarity": 0.999999917321446,
    "daily": -1,
@@ -3034,6 +3035,7 @@
    "setup": "flip",
    "sl": 174.94813422557138,
    "sym": "EURJPY",
+   "take": "skip",
    "tf": "6H",
    "tier": "W",
    "tp": 173.59026964335933
@@ -3378,6 +3380,10 @@
   {
    "at": "2026-12-15T10:09:52+00:00",
    "text": "GPbaud should be 2h timeframe, more clear"
+  },
+  {
+   "at": "2026-12-15T15:27:08+00:00",
+   "text": "EURJPY not clear, whiplashing through the ema"
   }
  ],
  "offset": 254652618
