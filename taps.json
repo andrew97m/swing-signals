@@ -94,9 +94,14 @@
    "at": "2026-12-15T06:06:25+00:00",
    "reply_to": null,
    "text": "Gbpnzd not clean too much consolidation of price, not trending"
+  },
+  {
+   "at": "2026-12-15T10:09:52+00:00",
+   "reply_to": null,
+   "text": "GPbaud should be 2h timeframe, more clear"
   }
  ],
- "offset": 254652700,
+ "offset": 254652701,
  "taps": {
   "011367392b": {
    "at": "2026-12-09T16:11:10.576799+00:00",
