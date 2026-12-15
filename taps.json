@@ -99,9 +99,14 @@
    "at": "2026-12-15T10:09:52+00:00",
    "reply_to": null,
    "text": "GPbaud should be 2h timeframe, more clear"
+  },
+  {
+   "at": "2026-12-15T15:27:08+00:00",
+   "reply_to": null,
+   "text": "EURJPY not clear, whiplashing through the ema"
   }
  ],
- "offset": 254652702,
+ "offset": 254652703,
  "taps": {
   "011367392b": {
    "at": "2026-12-09T16:11:10.576799+00:00",
