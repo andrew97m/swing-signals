@@ -1697,6 +1697,7 @@
    "tp": 1.6581085927444426
   },
   "9bf28f5fc6": {
+   "answered": "2026-12-15T05:04:27.263310+00:00",
    "atr": 0.123153832093129,
    "clarity": 0.922428458640441,
    "daily": 0,
@@ -1712,6 +1713,7 @@
    "setup": "continuation",
    "sl": 112.33905601237748,
    "sym": "CADJPY",
+   "take": "skip",
    "tf": "1H",
    "tier": "W",
    "tp": 112.03648538320931
@@ -3069,6 +3071,10 @@
   {
    "at": "2026-12-14T05:44:56+00:00",
    "text": "Audnzd 1h not clean, 4h is the correct timeframe"
+  },
+  {
+   "at": "2026-12-15T05:04:45+00:00",
+   "text": "Cadjpy has no clean touch at the circle you pointed out"
   }
  ],
  "offset": 254652618
