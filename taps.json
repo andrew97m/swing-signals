@@ -96,7 +96,7 @@
    "text": "Gbpnzd not clean too much consolidation of price, not trending"
   }
  ],
- "offset": 254652697,
+ "offset": 254652698,
  "taps": {
   "011367392b": {
    "at": "2026-12-09T16:11:10.576799+00:00",
@@ -268,6 +268,10 @@
   },
   "d4876dd826": {
    "at": "2026-12-09T11:31:12.748000+00:00",
+   "take": "take"
+  },
+  "d4b2450bfa": {
+   "at": "2026-12-15T08:27:04.892437+00:00",
    "take": "take"
   },
   "d64d3f26c0": {
