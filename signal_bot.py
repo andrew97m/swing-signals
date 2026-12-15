@@ -49,7 +49,18 @@ def twelvedata(sym, interval, n):
     if j.get("status") != "ok": raise RuntimeError(f"{sym} {interval}: {j.get('message', j)}")
     df = pd.DataFrame(j["values"])
     df.index = pd.to_datetime(df.pop("datetime"))
-    return df[["open", "high", "low", "close"]].astype(float)
+    return no_weekend(sym, df[["open", "high", "low", "close"]].astype(float))
+
+
+def no_weekend(sym, df):
+    """Twelve Data quotes forex (and some gold) through the weekend, and its Sunday-open candles can spike
+    (EURAUD 2H, 14 Dec: a 1.6482 wick the OANDA/MT5 charts don't have). Drop Fri 22:00 UTC - Sun 24:00 UTC
+    (daily: Sat and Sun bars) so the bot sees the same candles as Andrew's chart and the backtest. BTC trades all week."""
+    if sym == "BTCUSD" or df.empty: return df
+    ix = df.index; dow = ix.dayofweek
+    if len(ix) > 1 and (ix[1:] - ix[:-1]).min() >= pd.Timedelta(days=1):
+        return df[dow < 5]
+    return df[~((dow == 5) | (dow == 6) | ((dow == 4) & (ix.hour >= 22)))]
 
 
 def yahoo(sym, interval, period):
@@ -90,7 +101,7 @@ def get_d1(sym):
     except Exception:
         fresh = False
     if fresh:
-        return pd.read_csv(path, index_col=0, parse_dates=True, comment="#")
+        return no_weekend(sym, pd.read_csv(path, index_col=0, parse_dates=True, comment="#"))
     d = yahoo(sym, "1d", "2y") if sym == "NAS100" else twelvedata(sym, "1day", 400)
     os.makedirs(CACHE_DIR, exist_ok=True)
     with open(path, "w") as f:
