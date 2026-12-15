@@ -1636,6 +1636,7 @@
    "tp": 0.8664677008524406
   },
   "8f582909c6": {
+   "answered": "2026-12-15T06:05:44.940328+00:00",
    "atr": 0.0008707475187234207,
    "clarity": 0.9757002610263887,
    "daily": -1,
@@ -1651,11 +1652,13 @@
    "setup": "continuation",
    "sl": 0.5618868660457508,
    "sym": "AUDCHF",
+   "take": "take",
    "tf": "1H",
    "tier": "W",
    "tp": 0.5583370747518723
   },
   "9095956beb": {
+   "answered": "2026-12-15T06:05:57.103773+00:00",
    "atr": 0.004404676048292437,
    "clarity": 0.9472716590508544,
    "daily": 1,
@@ -1671,6 +1674,7 @@
    "setup": "flip",
    "sl": 2.4081149793944787,
    "sym": "GBPNZD",
+   "take": "skip",
    "tf": "3H",
    "tier": "W",
    "tp": 2.3972704676048293
@@ -3115,6 +3119,10 @@
   {
    "at": "2026-12-15T05:04:45+00:00",
    "text": "Cadjpy has no clean touch at the circle you pointed out"
+  },
+  {
+   "at": "2026-12-15T06:06:25+00:00",
+   "text": "Gbpnzd not clean too much consolidation of price, not trending"
   }
  ],
  "offset": 254652618
