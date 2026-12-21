@@ -1,0 +1,64 @@
+name: Price check
+
+# On demand: latest candles + 50 EMA for a few symbols, saved to the "price-data" branch
+# (one commit, replaced each run, so the branch never grows; files from earlier checks are kept).
+# Used by Claude to read live prices when Andrew asks for a chart check. Costs one Twelve Data call per symbol.
+run-name: "Price check ${{ inputs.symbols }} ${{ inputs.timeframe }} ${{ inputs.tag }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      symbols:
+        description: "Comma-separated, e.g. EURUSD or EURUSD,XAUUSD (max 6)"
+        default: "EURUSD"
+      timeframe:
+        description: "5min | 15min | 30min | 1h | 2h | 4h | 12h | 1day | 1week"
+        default: "4h"
+      bars:
+        description: "How many candles to return"
+        default: "200"
+      tag:
+        description: "Optional label to find this run (e.g. a request id)"
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: price-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Fetch candles
+        env:
+          TWELVEDATA_KEY: ${{ secrets.TWELVEDATA_KEY }}
+          DRY_RUN: "1"
+          SYMBOLS: ${{ inputs.symbols || 'EURUSD' }}
+          TIMEFRAME: ${{ inputs.timeframe || '4h' }}
+          BARS: ${{ inputs.bars || '200' }}
+        run: python price_check.py "$SYMBOLS" "$TIMEFRAME" "$BARS"
+      - name: Save to price-data branch
+        run: |
+          mkdir -p /tmp/pd && cd /tmp/pd && git init -q -b price-data
+          git config user.name "signal-bot"
+          git config user.email "signal-bot@users.noreply.github.com"
+          git remote add origin "$(git -C "$GITHUB_WORKSPACE" remote get-url origin)"
+          if git -c http.extraheader="$(git -C "$GITHUB_WORKSPACE" config --get http.https://github.com/.extraheader)" fetch -q --depth 1 origin price-data; then
+            git checkout -q FETCH_HEAD -- . && git reset -q
+          fi
+          cp "$GITHUB_WORKSPACE"/out/* .
+          git add -A && git commit -q -m "price check $SYMBOLS $TIMEFRAME"
+          git -c http.extraheader="$(git -C "$GITHUB_WORKSPACE" config --get http.https://github.com/.extraheader)" push -q -f origin price-data
+        env:
+          SYMBOLS: ${{ inputs.symbols || 'EURUSD' }}
+          TIMEFRAME: ${{ inputs.timeframe || '4h' }}
