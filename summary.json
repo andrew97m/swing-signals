@@ -1,0 +1,13 @@
+{
+ "fetched_utc": "2026-12-21 05:33",
+ "timeframe": "1week",
+ "symbols": {
+  "EURAUD": {
+   "last_bar_utc": "2026-12-21 00:00:00",
+   "close": 1.65005,
+   "ema50": 1.650827,
+   "close_vs_ema": "below",
+   "bars": 200
+  }
+ }
+}
