@@ -5,6 +5,8 @@ name: Price check
 run-name: "Price check ${{ inputs.symbols }} ${{ inputs.timeframe }} ${{ inputs.tag }}"
 
 on:
+  push:
+    branches: [price-check]   # TEMP: test run before merge
   workflow_dispatch:
     inputs:
       symbols:
@@ -38,9 +40,9 @@ jobs:
         env:
           TWELVEDATA_KEY: ${{ secrets.TWELVEDATA_KEY }}
           DRY_RUN: "1"
-          SYMBOLS: ${{ inputs.symbols }}
-          TIMEFRAME: ${{ inputs.timeframe }}
-          BARS: ${{ inputs.bars }}
+          SYMBOLS: ${{ inputs.symbols || 'EURUSD' }}
+          TIMEFRAME: ${{ inputs.timeframe || '4h' }}
+          BARS: ${{ inputs.bars || '200' }}
         run: python price_check.py "$SYMBOLS" "$TIMEFRAME" "$BARS"
       - uses: actions/upload-artifact@v4
         if: always()
