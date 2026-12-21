@@ -6,8 +6,6 @@ name: Price check
 run-name: "Price check ${{ inputs.symbols }} ${{ inputs.timeframe }} ${{ inputs.tag }}"
 
 on:
-  push:
-    branches: [price-check]   # TEMP: test run before merge
   workflow_dispatch:
     inputs:
       symbols:
