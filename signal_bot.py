@@ -15,6 +15,7 @@ import requests
 import trendcore as T
 import chart
 import clarity
+import pointers
 
 FOREX = ["AUDCAD", "AUDCHF", "AUDJPY", "AUDNZD", "AUDUSD", "CADCHF", "CADJPY", "CHFJPY", "EURAUD", "EURCAD",
          "EURCHF", "EURGBP", "EURJPY", "EURNZD", "EURUSD", "GBPAUD", "GBPCAD", "GBPCHF", "GBPJPY", "GBPNZD",
@@ -364,7 +365,13 @@ def build(sym, r, dd):
         plan = [f"EMA: {fmt(sym, r['ema'])}", f"Next: wait for {r['etf']} shift"]
     else:
         plan = [f"EMA: {fmt(sym, r['ema'])} ({r['gap']:.1f} ATR away)", f"Next: wait for {r['etf']} shift"]
-    return head + "\n\n" + "\n".join("• " + x for x in info) + "\n\n" + "\n".join("• " + x for x in plan)
+    # rare case: a higher-timeframe pullback has reached its EMA zone, so add decision pointers (Andrew, 21 Dec)
+    try:
+        pts = pointers.build(sym, r, r["_h1"], fmt) if r.get("_h1") is not None else None
+    except Exception as ex:
+        print("pointers failed", sym, ex); pts = None
+    if pts: plan += ["", "<b>Decision pointers</b>"] + pts
+    return head + "\n\n" + "\n".join("• " + x for x in info) + "\n\n" + "\n".join(("• " + x) if x and not x.startswith("<b>") else x for x in plan)
 
 
 def run(test=False, summary=False):

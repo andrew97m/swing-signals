@@ -201,7 +201,7 @@ def analyse_core(e, a, hi, lo, c, piv, leg, n, index, p=P):
     elif gap <= p["near_atr"]: state = "near EMA"
     else: state = "waiting"
     return dict(dir=d, state=state, gap=round(float(gap), 2), ema=float(e[n]), atr=float(a[n]), ext=float(ext),
-                prev_pull=float(pulls[-1][1]), pulls=[index[j] for j, _, _ in pulls],
+                prev_pull=float(pulls[-1][1]), pulls=[index[j] for j, _, _ in pulls], ext_time=index[ext_i],
                 touch_time=index[touch_k] if touch_k is not None else None, last=index[n])
 
 
@@ -241,7 +241,7 @@ def analyse_flip(e, a, hi, lo, c, piv, leg, n, index, p=P):
         gap = ((lo[n] - e[n]) if d == 1 else (e[n] - hi[n])) / a[n]
         state = "at EMA" if touch_k is not None else ("near EMA" if gap <= p["near_atr"] else "waiting")
         return dict(dir=d, state=state, gap=round(float(gap), 2), ema=float(e[n]), atr=float(a[n]), ext=float(ext),
-                    prev_pull=float(b_v), pulls=[index[b_i]], broken=float(X[-2][1]),
+                    prev_pull=float(b_v), pulls=[index[b_i]], broken=float(X[-2][1]), ext_time=index[ext_i],
                     touch_time=index[touch_k] if touch_k is not None else None, last=index[n], setup="flip")
     return None
 
