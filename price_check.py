@@ -12,7 +12,7 @@ import signal_bot as B
 import trendcore as T
 
 TF = {"5min": "5min", "m5": "5min", "15min": "15min", "m15": "15min", "30min": "30min", "m30": "30min",
-      "1h": "1h", "h1": "1h", "2h": "2h", "h2": "2h", "4h": "4h", "h4": "4h",
+      "1h": "1h", "h1": "1h", "2h": "2h", "h2": "2h", "4h": "4h", "h4": "4h", "12h": "12h", "h12": "12h",
       "1day": "1day", "d1": "1day", "1d": "1day", "daily": "1day", "1week": "1week", "w1": "1week"}
 YF = {"5min": ("5m", "30d"), "15min": ("15m", "30d"), "30min": ("30m", "30d"), "1h": ("1h", "200d"),
       "1day": ("1d", "5y"), "1week": ("1wk", "10y")}
@@ -20,7 +20,13 @@ WARMUP = 150        # extra bars so the 50 EMA is settled on the first bar retur
 MAX_SYMBOLS = 6     # keep the free plan's daily calls for the scan bot
 
 
+BUILT = {"12h": ("4h", 3)}   # not on Twelve Data: built from 4H candles (UTC-midnight boundaries, like the bot)
+
+
 def fetch(sym, tf, n):
+    if tf in BUILT:
+        base, k = BUILT[tf]
+        return T.resample(fetch(sym, base, n * k + WARMUP * (k - 1)), tf)
     if sym == "NAS100":
         if tf not in YF: raise RuntimeError(f"NAS100: {tf} not available (Yahoo has 5min/15min/30min/1h/1day/1week)")
         return B.yahoo(sym, *YF[tf])
