@@ -1,7 +1,30 @@
 {
  "day": "2026-12-23",
- "calls": 578,
- "items": [],
+ "calls": 605,
+ "items": [
+  {
+   "dir": 1,
+   "state": "at EMA",
+   "gap": 1.14,
+   "ema": 46295.90845075051,
+   "atr": 655.9042278523232,
+   "ext": 49588.0,
+   "prev_pull": 44468.0,
+   "tf": "2H",
+   "etf": "M15",
+   "daily": -1,
+   "others": [
+    "1H"
+   ],
+   "tier": "C",
+   "setup": "continuation",
+   "sym": "BTCUSD",
+   "touch_time": "2026-12-23 14:00:00",
+   "pulls": [
+    "2026-12-20 22:00:00"
+   ]
+  }
+ ],
  "last_quick": 1798058751.5758483,
- "last_full": 1798056030.854871
+ "last_full": 1798059640.1238003
 }
