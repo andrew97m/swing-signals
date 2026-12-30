@@ -1,19 +1,21 @@
 {
  "day": "2026-12-30",
- "calls": 147,
+ "calls": 174,
  "items": [
   {
    "dir": 1,
    "state": "at EMA",
-   "gap": -0.07,
-   "ema": 0.5629894321082674,
+   "gap": -0.08,
+   "ema": 0.5629972752455223,
    "atr": 0.000985662769992354,
    "ext": 0.56483,
    "prev_pull": 0.55986,
    "tf": "2H",
    "etf": "M15",
    "daily": -1,
-   "others": [],
+   "others": [
+    "1H"
+   ],
    "tier": "W",
    "setup": "continuation",
    "sym": "AUDCHF",
@@ -25,16 +27,16 @@
   {
    "dir": 1,
    "state": "at EMA",
-   "gap": 0.51,
-   "ema": 28004.81617211896,
-   "atr": 99.79908157387581,
+   "gap": 0.9,
+   "ema": 28008.48283878563,
+   "atr": 106.31693871673295,
    "ext": 28389.5,
    "prev_pull": 27577.75,
    "tf": "2H",
    "etf": "M15",
    "daily": 1,
    "others": [],
-   "tier": "C",
+   "tier": "W",
    "setup": "continuation",
    "sym": "NAS100",
    "touch_time": "2026-12-30 00:00:00",
@@ -44,5 +46,5 @@
   }
  ],
  "last_quick": 1798609529.822044,
- "last_full": 1798606836.0678687
+ "last_full": 1798610434.9392762
 }
